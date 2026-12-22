@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rig, Ragdoll, quat, gun, harness, fedora, steelHelmet, samuraiArmour } from './people.js';
 import * as Wr from './wear.js';
 import { BAY, NB, W, ST, NS, PIL, SILL, HEAD, ROOF, bayX, EXT } from './world.js';
-import { play } from './audio.js';
+import { play, slowmo as play0 } from './audio.js';
 import { runBody, runArms } from './wallrun.js';
 import { ropeMask } from './styles.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -29,6 +29,7 @@ export class Hero {
   }
   equip(i) { this.wi = i; this.w = WEAPONS[i]; for (const k in this.guns) this.guns[k].visible = false; const id = this.w.id; if (!this.guns[id]) { this.guns[id] = gun(id); this.guns[id].traverse((c) => c.layers.enable(EXT)); this.g.scene.add(this.guns[id]); } this.gun = this.guns[id]; this.gun.visible = true; this.ammo = this.w.mag; this.reloading = 0; }
   place(x, y) { this.p.set(x, y, Z0); this.v.set(0, 0, 0); this.vz = 0; this.anchor = x; for (const f of this.feet) { f.p.set(x + f.s * 0.17, y - 0.25, 0.1); f.t = 1; } this.tail.forEach((n, i) => { n.p.set(x, y - i * 0.5, Z0 + 0.1); n.o.copy(n.p); }); }
+  endDive() { if (this.dive) { this.dive = 0; this.did.dive = 1; play0(0); } }
   tip() { return this.gun.localToWorld(this.gun.userData.tip.clone()); }
   damage(d, from) {
     const g = this.g; if (this.inv > 0 || this.hp <= 0 || g.state !== 'play') return; if (this.flipT) d *= 1.25; if (this.grab) d *= 0.4; this.hp -= d * g.diff; this.hurtT = 0; this.shake = Math.max(this.shake, 0.5); play('hurt'); g.hud.hurt(from ? Math.atan2(from.x - this.p.x, from.y - this.p.y) : 0); g.fx.spark(this.p.clone().add(V(0, 0.3, 0)), V(0, 0.3, 1), 5, [2.2, 0.25, 0.15], 3, 0.012); if (this.hp <= 0) { this.hp = 0; g.heroDown(); }
@@ -39,13 +40,13 @@ export class Hero {
     this.v.x += ax * (opp ? 30 : 23) * slow * dt; if (!ax || opp) this.v.x *= Math.exp(-dt * (air ? 0.9 : opp ? 3.5 : 4.6)); const mx = (air ? 11.5 : 8.2) * slow; if (Math.abs(this.v.x) > mx) this.v.x = damp(this.v.x, Math.sign(this.v.x) * mx, 6, dt); this.skid = damp(this.skid || 0, !air && Math.abs(this.v.x) > 2.2 && (!ax || opp) ? 1 : 0, 14, dt);
     if (this.skid > 0.6 && Math.random() < dt * 30) { const f = V(this.p.x + Math.sign(this.v.x) * 0.3, this.p.y - 0.4, 0.1); g.fx.puff(f, V(this.v.x * 0.1, 0.2, 0.5), 0.07, 0.6, [0.3, 0.28, 0.25], 0.35, 3); g.fx.spark(f, V(Math.sign(this.v.x), 0.3, 0.4), 1, [4, 2.2, 0.8], 3); if (!this.skidS) { this.skidS = 1; play('skid', 0, 0.6); } } else if (this.skid < 0.2) this.skidS = 0;
     this.v.y = damp(this.v.y, (ay > 0 ? 3.9 * slow : ay < 0 ? -5.8 * slow : 0) * (lift ? -0.8 : 1) + (lift ? 1.3 : 0), 9, dt); this.cd -= dt;
-    if (I.kick && this.cd <= 0 && !air) { this.vz = 5.2; this.v.x += ax * 6.5; this.cd = 0.85; this.inv = Math.max(this.inv, 0.38); play('swing'); this.did.kick = 1; g.fx.puff(V(this.p.x, this.p.y - 0.2, 0.15), V(0, 0, 0.6), 0.16, 0.6, [0.35, 0.33, 0.3], 0.25, 2); }
+    if (I.kick && this.cd <= 0 && !air) { this.vz = 5.2; this.v.x += ax * 6.5; this.cd = 0.85; this.inv = Math.max(this.inv, 0.3); if (this.focus > 0.18 && !g.stealth.on) { this.dive = 1; play0(1); } play('swing'); this.did.kick = 1; g.fx.puff(V(this.p.x, this.p.y - 0.2, 0.15), V(0, 0, 0.6), 0.16, 0.6, [0.35, 0.33, 0.3], 0.25, 2); }
     if (I.flip) { this.flipT = 1 - this.flipT; this.did.flip = 1; play('flip'); } if (I.grab) g.tryGrab(); this.p.x += this.v.x * dt; this.p.y += this.v.y * dt; const bx = W / 2 - 0.6; if (Math.abs(this.p.x) > bx) { this.p.x = Math.sign(this.p.x) * bx; this.v.x *= -0.2; } this.p.y = clamp(this.p.y, L.y0 + 0.9, L.y0 + NS * ST - 1.4);
     // sprinting over an open or broken window: leap it
     if (!air && Math.abs(this.v.x) > 5 && ax && !this.flipT) { const dir = Math.sign(this.v.x), n = L.hit(this.p.x + dir * 0.55, this.p.y - 0.4), c = L.hit(this.p.x - dir * 0.1, this.p.y - 0.4); if (n && !n.pane?.alive && !c) { this.vz = 3.25; play('step'); } }
-    if (this.vz || this.p.z > Z0) { this.vz -= 13.5 * dt; this.p.z += this.vz * dt; if (this.p.z <= Z0) { this.p.z = Z0; this.vz = 0; play('step'); this.shake = Math.max(this.shake, 0.12); } }
-    this.hurtT += dt; if (this.hurtT > 3.6) this.hp = Math.min(100, this.hp + 15 * dt); this.inv -= dt;
-    this.fire -= dt; this.shotT = (this.shotT ?? 9) + dt;
+    if (this.vz || this.p.z > Z0) { this.vz -= 13.5 * dt; this.p.z += this.vz * dt; if (this.p.z <= Z0) { this.p.z = Z0; this.vz = 0; this.endDive(); play('step'); this.shake = Math.max(this.shake, 0.12); } }
+    this.hurtT += dt; if (this.hurtT > 5 && this.hp < 20) this.hp = Math.min(20, this.hp + 6 * dt); this.inv -= dt; this.still = Math.hypot(this.v.x, this.v.y) < 1.4 && !air ? (this.still || 0) + dt : 0; this.focus = Math.min(1, (this.focus ?? 1) + dt * 0.02);
+    this.fire -= dt * (this.dive ? 2 : 1); this.shotT = (this.shotT ?? 9) + dt;
     if (this.reloading > 0) {
       const q = 1 - this.reloading / this.rdur; if (I.reload && !this.tried) { this.tried = 1; if (q > ZONE[0] - 0.02 && q < ZONE[1] + 0.03) { this.reloading = 0.001; this.hot = 1; this.did.perfect = 1; play('perfect'); g.hud.zone('good'); } else { this.reloading += 0.4; this.rdur += 0.4; play('empty'); g.hud.zone('bad'); } }
       if ((this.reloading -= dt) <= 0) { this.reloading = 0; this.ammo = this.w.mag; this.did.reload = 1; play('rack'); }
@@ -118,12 +119,12 @@ export const TYPES = {
   host: mk('suit1', 'smg', { boss: 'The Host', cls: 'Host', hp: 1600, sp: 3.4, scale: 1.12, burst: 9, gap: 0.075, dmg: 6, spread: 0.08, wind: 0.7, rest: [0.8, 1.4], wire: (r) => { Wr.dye(r, 0xffc428, 3); Wr.cape(r, 0xf23d8a, 0.5); } }),
   illusionist: mk('suit1', 'pistol', { boss: 'The Illusionist', cls: 'Illusionist', hp: 1150, scale: 1.1, kind: 'card', o: { tint: 0x0e0c12, amt: 0.9, flat: 0.4 }, wire: (r) => { Wr.mask(r); Wr.topHat(r); Wr.cape(r, 0x7a0c18, 1.15); } }),
   captain: mk('mob', 'blunderbuss', { boss: 'The Captain', cls: 'Captain', hp: 1750, sp: 3, scale: 1.14, burst: 2, gap: 0.5, dmg: 15, bs: 26, spread: 0.05, wind: 0.8, rest: [0.9, 1.5], sfx: 'erifle', o: { tint: 0x5a1218, amt: 0.94, flat: 0.45 }, wire: (r) => { Wr.tricorn(r, 0x17100e, 1); Wr.cape(r, 0x3a0c10, 1.1); } }),
-  voss: mk('suit2', 'pistol', { boss: 'Voss', cls: 'Voss', hp: 2300, scale: 1.04, dmg: 20, o: { tint: 0x23262e, amt: 0.85, flat: 0.5 } }),
+  voss: mk('suit2', 'pistol', { boss: 'Voss', cls: 'Voss', hp: 2800, scale: 1.04, dmg: 20, o: { tint: 0x23262e, amt: 0.85, flat: 0.5 } }),
   // bosses: each has its own class in bosses.js
   brandt: mk('vest', 'lmg', { boss: 'Brandt', cls: 'Brandt', turn: 0.85, hp: 600, sp: 1.9, scale: 1.1, burst: 13, gap: 0.085, dmg: 6, spread: 0.07, wind: 0.95, rest: [1.0, 1.7], adds: ['guard', 'agent'], o: { tint: 0x2a3036, amt: 0.35 } }),
   pitboss: mk('suit1', 'smg', { boss: 'Silvio', cls: 'Silvio', hp: 1000, sp: 3.6, scale: 1.1, burst: 9, gap: 0.075, dmg: 6, spread: 0.085, wind: 0.7, rest: [0.8, 1.4], wire: (r) => silvio(r) }),
   general: mk('sol2', 'lmg', { boss: 'General Kray', cls: 'Kray', hp: 1350, sp: 2.8, scale: 1.12, burst: 14, gap: 0.08, dmg: 7, spread: 0.07, wind: 0.9, rest: [0.7, 1.2], adds: ['trooper', 'rifleman'], o: { tint: 0x57523a, amt: 0.92, flat: 0.75 } }),
-  shogun: mk('sol2', 'katana', { boss: 'The iron shogun', cls: 'Shogun', hp: 1350, sp: 5.2, scale: 1.12, kind: 'slash', dmg: 21, o: { tint: 0x141014, amt: 0.96 }, wire: sam('#15100c', '#3a2a16', { boss: 1, mask: 0x8a1a12, cord: 0xd2a045 }) }),
+  shogun: mk('sol2', 'katana', { boss: 'The iron shogun', cls: 'Shogun', hp: 1600, sp: 5.2, scale: 1.12, kind: 'slash', dmg: 21, o: { tint: 0x141014, amt: 0.96 }, wire: sam('#15100c', '#3a2a16', { boss: 1, mask: 0x8a1a12, cord: 0xd2a045 }) }),
 };
 function silvio(r) { r.attach('Head', fedora(0xece4d4, 0x7a0c18), V(0, 0.155, 0.012)); const u = r.mats[0].userData.u; u.uTint.value.set(0xfff4e2); u.uAmt.value = 1; r.mats[0].color.setRGB(3.4, 3.2, 2.9); }
 const UNAWARE = { patrol: 1, sus: 1 };
@@ -153,15 +154,17 @@ export class Enemy {
   hurt(d, dir, head, at, part) {
     const g = this.g; if (!this.alive) return false; if (this.guard > 0) { play('metal', this.pan()); g.fx.spark(at, V(0, 0.3, 1), 9, [5, 5, 6], 7); return false; }
     if (this.unaware && !this.T.boss) { d = 1e4; g.stealth.quiet(this); } else if (this.unaware === false && g.stealth.on) g.stealth.noise(this.p, 7);
-    this.hp -= d; this.fl = 1; this.flinch = Math.min(1.3, this.flinch + (this.T.boss ? 0.12 : 0.85)); this.sideF = Math.sign(at.x - this.p.x) || 1; play(head ? 'head' : this.T.stone ? 'stone' : 'hit', this.pan()); if (!this.T.boss && this.state === 'wind' && Math.random() < 0.45) { this.wind = 0; this.state = 'idle'; this.cool = 0.5; }
+    this.wasStun = this.stag > 0; if (this.wasStun && !this.T.boss) d *= 1.5; this.hp -= d; this.fl = 1; this.flinch = Math.min(1.3, this.flinch + (this.T.boss ? 0.12 : 0.85)); this.sideF = Math.sign(at.x - this.p.x) || 1; play(head ? 'head' : this.T.stone ? 'stone' : 'hit', this.pan()); if (!this.T.boss && this.state === 'wind' && Math.random() < 0.45) { this.wind = 0; this.state = 'idle'; this.cool = 0.5; }
     if (this.T.stone) { for (let i = 0; i < 3; i++) g.fx.spawn(g.fx.chunk, at, V(R(-2, 2), R(0, 3), R(0, 3)), R(0.03, 0.08), 1.4); } else g.fx.spark(at, dir.clone().multiplyScalar(-0.5), 5, [1.5, 0.12, 0.08], 3, 0.014); g.fx.puff(at, dir.clone().multiplyScalar(0.7), 0.05, 0.4, this.T.stone ? [0.3, 0.27, 0.22] : [0.22, 0.03, 0.025], 0.5, 3);
     if (this.hp <= 0) { this.die(dir, head, at); return true; }
     if (!this.T.boss && !this.T.stone) {
-      if (/Calf|Foot|Thigh/.test(part || '')) { this.limp = 1; this.stag = Math.max(this.stag, 0.85); this.leanG = false; if (this.state === 'wind' || this.state === 'fire') { this.state = 'idle'; g.freeToken(this); } this.cool = Math.max(this.cool, 1.1); }
+      if (/Calf|Foot|Thigh/.test(part || '')) this.stun(1.5, 1);
+      else if (head) this.stun(1.3);
       else if (/R_Forearm|R_Hand|L_Forearm/.test(part || '') && !this.disarmed && this.T.kind !== 'slash') this.disarm(dir);
       else if (d > 30) this.stag = Math.max(this.stag, 0.35);
     } return true;
   }
+  stun(t, knee) { this.limp = this.limp || knee || 0; if (this.stag <= 0) play('cry', this.pan(), 0.55); this.stag = Math.max(this.stag, t); this.flinch = 1.3; this.leanG = false; this.wind = 0; this.slash = 0; if (this.state === 'wind' || this.state === 'fire') this.state = 'idle'; this.g.freeToken(this); this.cool = Math.max(this.cool, t + 0.2); }
   disarm(dir) { const g = this.g; this.disarmed = 1; g.dropGun(this.gun, V(dir.x * 2, 2.6, R(0, 2))); this.T = { ...this.T, gun: 'pistol', kind: 'bullet', burst: 1, dmg: 7, bs: 21, spread: 0.05, sfx: 'egun', wind: 0.9, laser: 0, vol: 0, rest: [1.2, 2] }; this.gun = gun('pistol'); this.gun.visible = false; g.scene.add(this.gun); this.draw = 2; this.atk = 'bullet'; this.state = 'idle'; this.cool = 2.4; this.wind = 0; g.freeToken(this); play('metal', this.pan(), 0.6); this.repath(); this.cool = 2.4; }
   pan() { return (this.p.x - this.g.hero.p.x) / 9; }
   die(dir, head, at, blast) {
@@ -196,16 +199,16 @@ export class Enemy {
     if (this.state === 'move') { mv = this.stag > 0 ? 0 : this.step(T.sp * (this.limp ? 0.5 : 1) * (this.leanG ? 1.35 : 1), dt); if (!this.path.length || this.t > 9) { this.state = 'idle'; this.t = 0; if (this.leanG) { const w = g.level.hit(this.p.x, this.p.y + 1.6); if (w?.pane?.alive) { w.pane.hp = 1; g.hitPane(w, this.p); } this.cool = Math.min(this.cool, 0.5); play('shout', this.pan(), 0.5); } } if (this.path.length > 3) ty = this.head; }
     if (this.leanG && this.state !== 'move') { ty = clamp(Math.atan2(dx, 3), -0.8, 0.8); if (Math.abs(h.p.y - this.p.y - 1.7) < 1.7 || this.t > 6 && this.state === 'idle') this.leanG = false, this.repath(); } this.lean = damp(this.lean, this.leanG && this.state !== 'move' && this.stag <= 0 ? 1 : 0, 7, dt);
     const see = this.sees(); if (this.state === 'idle' && this.stag <= 0 && this.distract <= 0) { if (T.boss) this.special(dt); if (this.state === 'idle') { if (see && this.cool <= 0 && !(this.draw > 0) && g.token(this)) { this.state = 'wind'; this.wind = 0; this.atk = T.kind; if (this.T.laser) play('warn', this.pan(), 0.7); } else if ((!see && this.t > 0.5) || this.t > (this.cov ? R(4, 7) : R(2.4, 5))) this.repath(); } }
-    if (this.state === 'wind') { this.wind += dt / T.wind; if (this.wind >= 1) { this.state = 'fire'; this.shots = this.atk === 'bullet' ? T.burst : 1; this.nx = 0; } }
-    if (this.state === 'fire') { this.nx -= dt; if (this.nx <= 0) { this.shoot(); this.shots--; this.nx = T.gap; if (this.shots <= 0) { this.state = 'idle'; this.t = 0; this.wind = 0; this.alt = !this.alt; this.cool = R(...T.rest); g.freeToken(this); if (Math.random() < (this.cov || this.leanG ? 0.18 : 0.5)) this.repath(); } } }
+    if (this.state === 'wind') { this.wind += dt * g.pace / T.wind; if (this.wind >= 1) { this.state = 'fire'; this.shots = this.atk === 'bullet' ? T.burst : 1; this.nx = 0; } }
+    if (this.state === 'fire') { this.nx -= dt; if (this.nx <= 0) { this.shoot(); this.shots--; this.nx = T.gap; if (this.shots <= 0) { this.state = 'idle'; this.t = 0; this.wind = 0; this.alt = !this.alt; this.cool = R(...T.rest) / g.pace; g.freeToken(this); if (Math.random() < (this.cov || this.leanG ? 0.18 : 0.5)) this.repath(); } } }
     this.turnTo(ty, dt, 9); this.sp = damp(this.sp, mv, 10, dt); this.crouch = damp(this.crouch, this.stag > 0 && this.limp ? 0.95 : this.cov && this.state === 'idle' && this.distract <= 0 ? 1 : 0, 8, dt); this.aimW = damp(this.aimW, this.draw > 0 || this.distract > 0 ? 0 : this.state === 'move' && this.path.length > 3 ? 0.25 : 1, 7, dt); this.slash = Math.max(0, this.slash - dt * 3.2); this.pose(dt); if (this.torch) this.beam(null, 1);
   }
   grabbed(dt) { const g = this.g, h = g.hero; this.t += dt; const q = clamp(this.t / 0.42, 0, 1); this.p.lerp(V(h.p.x + 0.25, clamp(h.p.y - 1.15, this.y0g - 0.2, this.y0g + 1.4), 0.15), 1 - Math.exp(-dt * 9)); this.flinch = 1; this.yaw += dt * 2; this.sp = 0; this.pose(dt); if (q >= 1) { h.grab = null; this.hp = 0; this.T = { ...this.T, stone: 0 }; this.die(V(R(-1, 1), 2.2, 5.5), false, null, true); play('swing', 0, 0.7); g.stealth.quiet(this); h.did.grab = 1; } }
   special() { const T = this.T, f = this.hp / this.max, need = f < 0.33 ? 2 : f < 0.66 ? 1 : 0; if (T.adds && this.addN < need) { this.addN++; for (const a of T.adds) this.g.spawn(a, this.s); } }
   shoot() {
     const g = this.g, T = this.T, h = g.hero, from = this.tip(), to = h.p.clone().add(V(0, h.flipT ? -0.3 : 0.2, 0)), d = to.clone().sub(from).normalize(), k = this.atk, pn = this.pan(), dk = g.lightF < 0.3 ? 2.6 : 1;
-    if (k === 'bullet') { const sp = (T.spread + Math.min(0.045, Math.abs(h.v.x) * 0.004)) * dk; d.x += R(-sp, sp); d.y += R(-sp, sp) * 0.7; d.normalize(); g.bullets.push({ p: from, v: d.clone().multiplyScalar(T.bs), dmg: T.dmg, k, c: T.laser ? [9, 2.4, 1.2] : [8, 4.2, 1.6], life: 3 }); g.fx.muzzle(from, d, [8, 4.6, 1.8], T.laser ? 1.4 : 1); play(T.sfx, pn, 0.85); }
-    if (k === 'arrow') { for (let i = 0; i < T.vol; i++) { const q = d.clone(); q.x += (i - (T.vol - 1) / 2) * 0.075; q.y += 0.035; g.bullets.push({ p: from.clone(), v: q.normalize().multiplyScalar(T.bs), dmg: T.dmg, k, g: 2.4, c: [3, 2, 1.1], life: 3 }); } play('ebow', pn); }
+    if (k === 'bullet') { const mv = clamp(Math.hypot(h.v.x, h.v.y * 0.8) / 8, 0, 1), sp = T.spread * (h.still > 0.8 ? 0.35 : 0.75) * dk + mv * 0.062 + (h.dive ? 0.03 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp) * 0.7; d.normalize(); g.bullets.push({ p: from, v: d.clone().multiplyScalar(T.bs), dmg: T.dmg, k, c: T.laser ? [9, 2.4, 1.2] : [8, 4.2, 1.6], life: 3 }); g.fx.muzzle(from, d, [8, 4.6, 1.8], T.laser ? 1.4 : 1); play(T.sfx, pn, 0.85); }
+    if (k === 'arrow') { for (let i = 0; i < T.vol; i++) { const q = d.clone(); q.x += (i - (T.vol - 1) / 2) * 0.075 + R(-1, 1) * clamp(Math.abs(h.v.x) / 8, 0, 1) * 0.05; q.y += 0.035; g.bullets.push({ p: from.clone(), v: q.normalize().multiplyScalar(T.bs), dmg: T.dmg, k, g: 2.4, c: [3, 2, 1.1], life: 3 }); } play('ebow', pn); }
     if (k === 'orb') { g.bullets.push({ p: from.clone().add(V(0, 0.1, 0.2)), v: d.multiplyScalar(T.bs), dmg: T.dmg, k, home: 1, c: [0.6, 3.6, 5], life: 5 }); play('eorb', pn); }
     if (k === 'lob') g.lob(this.p, to, T.dmg, h.v.x * 0.35);
     if (k === 'slash') { this.slash = 1; g.bullets.push({ p: V(this.p.x, this.p.y + 1.2, this.p.z + 0.2), v: d.multiplyScalar(13), dmg: T.dmg, k, c: T.stone ? [6, 1.5, 0.6] : [3.4, 4, 5], life: 0.5, wide: 0.95, tilt: R(-0.5, 0.5) }); play('slash', pn); }

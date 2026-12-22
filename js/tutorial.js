@@ -8,7 +8,7 @@ export const STEPS = [
   { h: K('W', 'S') + 'Climb and drop', on: (g, d) => { d.y = 0; }, ok: (g, d, dt) => (d.y += Math.abs(g.hero.v.y) * dt) > 6 },
   { h: K('Touchpad') + 'Aim' + K('Space') + 'Shoot out a window', on: (g, d) => { d.n = g.level.panes.filter((p) => p.alive).length; }, ok: (g, d) => g.level.panes.filter((p) => p.alive).length < d.n },
   { h: K('R') + 'Reload, then ' + K('R') + 'again as the bar crosses the bright part', on: (g) => { g.hero.did = {}; g.hero.ammo = Math.min(g.hero.ammo, 5); }, ok: (g, d) => { if (g.hero.did.reload && !g.hero.did.perfect && (d.tries = (d.tries || 0) + 1) < 3) { g.hero.did.reload = 0; g.hero.ammo = 5; } return g.hero.did.perfect || d.tries >= 3; } },
-  { h: K('Shift') + 'Kick off the wall to dodge', on: (g) => { g.hero.did = {}; }, ok: (g) => g.hero.did.kick },
+  { h: K('Shift') + 'Dive off the wall. The world slows, your aim does not', on: (g) => { g.hero.did = {}; g.hero.focus = 1; }, ok: (g) => g.hero.did.dive },
   { h: K('E') + 'Hang upside down to hit harder', on: (g) => { g.hero.did = {}; }, ok: (g) => g.hero.did.flip && g.hero.flip > 0.95 },
   { h: 'A guard. Stay out of his light. Hang beside his window and pull him out' + K('F'), on: (g) => { g.hero.flipT = 0; g.clearActors(); const s = 1, y = g.level.y0 + ST; g.nextStorey = s; g.hero.did = {}; g.stealth.begin(s, []); g.stealth.on = true; const x = g.hero.p.x > 0 ? -8.8 : 8.8; const e = g.spawn('guard', s, x, -1, { route: [{ x: x - 0.6, z: -1, look: Math.PI / 2, wait: 3 }, { x: x + 0.7, z: -1, look: -Math.PI / 2, wait: 3 }] }); e.yaw = Math.PI / 2; }, ok: (g) => !g.enemies.some((e) => e.alive), slow: 1 },
 ];
