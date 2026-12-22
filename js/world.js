@@ -102,7 +102,7 @@ export class Mirror {
   }
 }
 export function glassMaterial(mirror, o = {}) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  return new THREE.ShaderMaterial({ transparent: !o.paper, depthWrite: !!o.paper, side: THREE.DoubleSide, blending: o.paper ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { ...G, uMir: mirror.tex, uMat: mirror.mat, uCrack: { value: 0 }, uBulge: { value: 0 }, uHit: { value: new THREE.Vector2() }, uTint: { value: new THREE.Color(o.tint ?? 0x0a1216) }, uPaper: { value: o.paper ? 1 : 0 }, uStr: { value: o.str ?? 1 }, uNoise: { value: tex('noise', 1, 1) } },
     vertexShader: `uniform float uBulge;uniform vec2 uHit;varying vec3 wp;varying vec2 vUv;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);float eg=16.*uv.x*(1.-uv.x)*uv.y*(1.-uv.y);p.z+=uBulge*eg*(.35+.65*exp(-6.*dot(uv-uHit,uv-uHit)));wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `${NOISE}uniform sampler2D uMir,uNoise;uniform mat4 uMat;uniform float uCrack,uTime,uRain,uPaper,uStr,uFlash;uniform vec2 uHit;uniform vec3 uTint;varying vec3 wp;varying vec2 vUv;
@@ -110,7 +110,7 @@ export function glassMaterial(mirror, o = {}) {
      nn+=(texture2D(uNoise,wp.xy*.11).rg-.5)*.012;
      if(uRain>0.){for(int k=0;k<2;k++){float s=k==0?7.:13.;vec2 q=wp.xy*vec2(s,s*.32);float c=floor(q.x);q.y+=uTime*(.5+h21(vec2(c,k))*1.3)*(k==0?1.:.6)+h21(vec2(c,3.))*9.;vec2 i=floor(q),f=fract(q)-.5;float r=h21(i+float(k)*7.);f.x+=(r-.5)*.5;float d=length(f*vec2(1.,.55+.5*r));float m=smoothstep(.17,.05,d)*step(.45,r)*uRain;nn+=f*m*.5;wet+=m;float tr=smoothstep(.07,.0,abs(f.x))*step(0.,f.y)*step(.45,r)*uRain;nn.x+=f.x*tr*.25;wet+=tr*.25;}}
      vec2 e=vec2(0.);float ck=0.;if(uCrack>0.){vec2 p=(vUv-uHit)*vec2(3.4,3.1);float r=length(p),a=atan(p.y,p.x);float k=a*2.2+vn(vec2(r*5.,a*3.))*.7;float sp=abs(fract(k)-.5)*r;ck=smoothstep(.022,.004,sp)*smoothstep(1.9,.2,r)*step(.05,r);float rg=abs(fract(r*3.2+vn(vec2(a*4.,2.))*.35)-.5);ck+=smoothstep(.06,.02,rg)*step(h21(vec2(floor(r*3.2),floor(k))),.45)*smoothstep(1.2,.1,r);ck+=smoothstep(.09,.05,r)*.8;ck=min(ck,1.)*uCrack;nn+=vec2(h21(vec2(floor(k),floor(r*3.2)))-.5,h21(vec2(floor(r*3.2),floor(k)))-.5)*.06*uCrack*smoothstep(1.8,.3,r);}
-     if(uPaper>.5){float g=texture2D(uNoise,wp.xy*.9).b;float tn=smoothstep(.12,.07,length((vUv-uHit)*vec2(3.4,3.1))+g*.04)*uCrack;vec3 c=vec3(1.,.66,.34)*(.42+.5*(1.-abs(vUv.y-.62)))*(.85+.3*g);gl_FragColor=vec4(c*(1.-tn),1.-tn);return;}
+     if(uPaper>.5){float g=texture2D(uNoise,wp.xy*.9).b;float tn=smoothstep(.12,.07,length((vUv-uHit)*vec2(3.4,3.1))+g*.04)*uCrack;vec3 c=vec3(1.,.66,.34)*(.42+.5*(1.-abs(vUv.y-.62)))*(.85+.3*g);if(tn>.5)discard;vec2 lg=vUv*vec2(6.,5.),lf=abs(fract(lg)-.5);float ln=max(step(.475,lf.x),step(.478,lf.y))*step(.02,vUv.x)*step(vUv.x,.98);c=mix(c,vec3(.10,.055,.03),ln);gl_FragColor=vec4(c,1.);return;}
      vec4 m=uMat*vec4(wp,1.);vec2 uv=m.xy/max(m.w,1e-4)+nn;vec3 R=texture2D(uMir,clamp(uv,.002,.998)).rgb;R=min(R,vec3(7.));
      vec3 c=R*F+uTint*.05+wet*R*.35+ck*(R*.5+.10)+uFlash*.03;float a=clamp(F*.55+.07+wet*.15+ck*.55,0.,1.);gl_FragColor=vec4(c,a);}` });
 }

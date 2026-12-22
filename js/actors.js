@@ -21,7 +21,7 @@ export const WEAPONS = [
 // ============================================================ HERO
 export class Hero {
   constructor(g) {
-    this.g = g; this.rig = new Rig(g.scene, 'hero', { envI: 0.9, rim: 0x443830 }); harness(this.rig); this.rig.setLayer(EXT);
+    this.g = g; this.rig = new Rig(g.scene, 'hero', { envI: 0.9, rim: 0x443830 }); harness(this.rig); this.rig.setLayer(EXT); this.rig.face(0, 1);
     this.p = V(0, 0, Z0); this.v = V(); this.vz = 0; this.flip = 0; this.flipT = 0; this.hp = 100; this.hurtT = 9; this.cd = 0; this.inv = 0; this.aim = V(0, 0, -4); this.recoil = 0; this.lean = 0; this.fire = 0; this.reloading = 0; this.ammo = 0; this.shake = 0; this.guns = {};
     this.feet = [1, -1].map((s) => ({ s, p: V(), a: V(), b: V(), t: 1 })); this.anchor = 0;
     const rm = ropeMask(new THREE.MeshStandardMaterial({ color: 0xe8662a, roughness: 0.75, emissive: 0xe8662a, emissiveIntensity: 0.12 })); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 7), rm); this.rope.castShadow = true; this.rope.layers.enable(EXT); g.scene.add(this.rope);
@@ -139,7 +139,7 @@ export class Enemy {
   tip() { return this.gun.localToWorld(this.gun.userData.tip.clone()); }
   sees(from) {
     if (this.T.out) return Math.abs(this.g.hero.p.x - this.p.x) < 15; if (!from && this.leanG && this.lean > 0.7) return Math.abs(this.g.hero.p.x - this.p.x) < 7;
-    const h = this.g.hero.p, a = from || V(this.p.x, this.p.y + 1.35, this.p.z), t = a.z / (a.z - h.z), x = a.x + (h.x - a.x) * t, y = a.y + (h.y + 0.15 - a.y) * t; return !!this.g.level.hit(x, y);
+    const h = this.g.hero.p, a = from || V(this.p.x, this.p.y + 1.35, this.p.z), t = a.z / (a.z - h.z), x = a.x + (h.x - a.x) * t, y = a.y + (h.y + 0.15 - a.y) * t; const w = this.g.level.hit(x, y); if (w && this.g.level.paper && w.pane?.alive) { if (!from) this.blk = w; return false; } if (!from) this.blk = null; return !!w;
   }
   repath(first) {
     const g = this.g, h = g.hero.p, N = g.nav, T = this.T; this.leanG = this.cov = false;
@@ -198,7 +198,7 @@ export class Enemy {
     this.aimP.lerp(h.p, 1 - Math.exp(-dt * (g.lightF < 0.3 ? 2 : 7))); const dx = this.aimP.x - this.p.x, dz = this.aimP.z - this.p.z; let ty = Math.atan2(dx, dz); if (this.distract > 0) { this.distract -= dt; this.state = 'idle'; this.wind = 0; this.cool = Math.max(this.cool, 0.5); ty = Math.atan2(-this.p.x, -9 - this.p.z); }
     if (this.state === 'move') { mv = this.stag > 0 ? 0 : this.step(T.sp * (this.limp ? 0.5 : 1) * (this.leanG ? 1.35 : 1), dt); if (!this.path.length || this.t > 9) { this.state = 'idle'; this.t = 0; if (this.leanG) { const w = g.level.hit(this.p.x, this.p.y + 1.6); if (w?.pane?.alive) { w.pane.hp = 1; g.hitPane(w, this.p); } this.cool = Math.min(this.cool, 0.5); play('shout', this.pan(), 0.5); } } if (this.path.length > 3) ty = this.head; }
     if (this.leanG && this.state !== 'move') { ty = clamp(Math.atan2(dx, 3), -0.8, 0.8); if (Math.abs(h.p.y - this.p.y - 1.7) < 1.7 || this.t > 6 && this.state === 'idle') this.leanG = false, this.repath(); } this.lean = damp(this.lean, this.leanG && this.state !== 'move' && this.stag <= 0 ? 1 : 0, 7, dt);
-    const see = this.sees(); if (this.state === 'idle' && this.stag <= 0 && this.distract <= 0) { if (T.boss) this.special(dt); if (this.state === 'idle') { if (see && this.cool <= 0 && !(this.draw > 0) && g.token(this)) { this.state = 'wind'; this.wind = 0; this.atk = T.kind; if (this.T.laser) play('warn', this.pan(), 0.7); } else if ((!see && this.t > 0.5) || this.t > (this.cov ? R(4, 7) : R(2.4, 5))) this.repath(); } }
+    const see = this.sees(); if (!see && this.blk && this.state === 'idle' && this.stag <= 0 && Math.abs(h.p.x - this.p.x) < 9) { if ((this.blkT = (this.blkT || 0) + dt) > 0.8) { this.blkT = 0; g.hitPane(this.blk, this.p); play('shout', this.pan(), 0.5); this.cool = Math.max(this.cool, 0.45); this.t = 0; } } if (this.state === 'idle' && this.stag <= 0 && this.distract <= 0) { if (T.boss) this.special(dt); if (this.state === 'idle') { if (see && this.cool <= 0 && !(this.draw > 0) && g.token(this)) { this.state = 'wind'; this.wind = 0; this.atk = T.kind; if (this.T.laser) play('warn', this.pan(), 0.7); } else if ((!see && this.t > 0.5) || this.t > (this.cov ? R(4, 7) : R(2.4, 5))) this.repath(); } }
     if (this.state === 'wind') { this.wind += dt * g.pace / T.wind; if (this.wind >= 1) { this.state = 'fire'; this.shots = this.atk === 'bullet' ? T.burst : 1; this.nx = 0; } }
     if (this.state === 'fire') { this.nx -= dt; if (this.nx <= 0) { this.shoot(); this.shots--; this.nx = T.gap; if (this.shots <= 0) { this.state = 'idle'; this.t = 0; this.wind = 0; this.alt = !this.alt; this.cool = R(...T.rest) / g.pace; g.freeToken(this); if (Math.random() < (this.cov || this.leanG ? 0.18 : 0.5)) this.repath(); } } }
     this.turnTo(ty, dt, 9); this.sp = damp(this.sp, mv, 10, dt); this.crouch = damp(this.crouch, this.stag > 0 && this.limp ? 0.95 : this.cov && this.state === 'idle' && this.distract <= 0 ? 1 : 0, 8, dt); this.aimW = damp(this.aimW, this.draw > 0 || this.distract > 0 ? 0 : this.state === 'move' && this.path.length > 3 ? 0.25 : 1, 7, dt); this.slash = Math.max(0, this.slash - dt * 3.2); this.pose(dt); if (this.torch) this.beam(null, 1);

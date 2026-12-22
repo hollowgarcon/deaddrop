@@ -105,18 +105,23 @@ export function skinMaterial(id, part, o = {}) {
     if (part !== 'opacity') m.normalMap = tex(`${id}_${part}_n`, 1, 1);
     if (part === 'opacity') { m.alphaTest = 0.35; m.side = THREE.DoubleSide; m.roughness = 0.7; }
   }
-  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uAmt: { value: o.stone || part === 'head' && !o.tintHead ? 0 : (o.amt ?? 0) }, uFlash: { value: 0 }, uHitA: { value: 0 }, uFlat: { value: o.flat ?? 0 }, uTear: { value: 0 }, uNoise: { value: tex('noise', 1, 1) }, uRim: { value: new THREE.Color(o.rim ?? 0) } };
+  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uAmt: { value: o.stone || part === 'head' && !o.tintHead ? 0 : (o.amt ?? 0) }, uFlash: { value: 0 }, uHitA: { value: 0 }, uFlat: { value: o.flat ?? 0 }, uTear: { value: 0 }, uHead: { value: part === 'head' ? 1 : part === 'opacity' ? 2 : 0 }, uNoise: { value: tex('noise', 1, 1) }, uRim: { value: new THREE.Color(o.rim ?? 0) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.userData.u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uTint,uRim;uniform float uHitA,uAmt,uFlash,uTear,uFlat;uniform sampler2D uNoise;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uTint,uRim;uniform float uHead,uHitA,uAmt,uFlash,uTear,uFlat;uniform sampler2D uNoise;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
       lum=mix(lum,.36,uFlat);diffuseColor.rgb=mix(diffuseColor.rgb,uTint*(lum*1.6+.05),uAmt);
       #ifdef USE_MAP
-      if(uTear>0.){vec3 nn=texture2D(uNoise,vMapUv*5.).rgb;float dirt=smoothstep(1.-uTear*.55,1.05,nn.r*.7+nn.g*.45);
+      if(uHead>.5&&uHead<1.5&&uTear>0.){ // skin gets soot, sweat and one cut, never holes
+        vec2 q=vec2(vMapUv.x,1.-vMapUv.y)*1024.;float sm=texture2D(uNoise,vMapUv*1.35+.2).r*.6+texture2D(uNoise,vMapUv*3.1).g*.4;float low=smoothstep(300.,470.,q.y),side=smoothstep(40.,190.,abs(q.x-512.));
+        float d=smoothstep(.30,1.0,sm+.16*side+.14*low)*uTear;diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.43,.38),d*.8);
+        vec2 a=vec2(566.,338.),b=vec2(602.,322.),e=b-a;float h=clamp(dot(q-a,e)/dot(e,e),0.,1.);float cw=2.1*sin(h*3.14)+.3;float cu=smoothstep(cw+1.6,cw,length(q-a-e*h));float dr=smoothstep(2.2,.8,abs(q.x-574.-sin(q.y*.13)*1.6))*smoothstep(334.,340.,q.y)*smoothstep(382.,360.,q.y);
+        float on=smoothstep(.25,.45,uTear);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.015,.012),max(cu,dr*.75)*on);}
+      if(uHead<.5&&uTear>0.){vec3 nn=texture2D(uNoise,vMapUv*5.).rgb;float dirt=smoothstep(1.-uTear*.55,1.05,nn.r*.7+nn.g*.45);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.10,.075),dirt*.65);
         float th=.93-uTear*.2;float e=nn.r*.75+nn.b*.25;float rip=smoothstep(th,th+.015,e);float edge=smoothstep(th-.05,th,e)-rip;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.48,.44),rip*.8);diffuseColor.rgb*=1.-edge*.7;}
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.25,.235),rip*.8);diffuseColor.rgb*=1.-edge*.7;}
       #endif`)
       .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.6);outgoingLight+=uRim*fr;outgoingLight+=vec3(1.1,.5,.25)*uFlash*(.22+fr*1.6);outgoingLight=mix(outgoingLight,vec3(2.6,.62,.10),uHitA);\n#include <opaque_fragment>`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-uHitA;');
   };
@@ -137,6 +142,14 @@ export class Rig {
     // joint targets, world space
     this.J = { pel: V(), pelQ: Q(), chQ: Q(), hdQ: Q(), haL: V(), haR: V(), haLd: V(0, 0, 1), haLt: V(0, 1, 0), haRd: V(0, 0, 1), haRt: V(0, 1, 0), poL: V(1, -1, -0.4), poR: V(-1, -1, -0.4), ftL: V(), ftR: V(), knL: V(0, 0, 1), knR: V(0, 0, 1), toL: V(0, 0, 1), toR: V(0, 0, 1), upL: V(0, 1, 0), upR: V(0, 1, 0) };
     this.elL = V(); this.elR = V(); this.kL = V(); this.kR = V(); this.wrL = V(); this.wrR = V(); this.anL = V(); this.anR = V();
+  }
+  // an expression, sculpted into the mesh: shut = eyes, grim = brow and mouth, open = breath
+  face(shut, grim, open = 0) {
+    const g = this.mesh.geometry, P = g.attributes.position, F = this.fx0 ||= (() => { const a = P.array.slice(), uv = g.attributes.uv.array, L = []; for (let i = 0; i < P.count; i++) { const y = a[i * 3 + 1], z = a[i * 3 + 2], u = uv[i * 2] * 1024, v = (1 - uv[i * 2 + 1]) * 1024; if (y > 1.555 && y < 1.74 && z > 0.05) L.push([i, u < 360 && v > 855 && v < 1024 && u > 195 ? 1 : u < 210 && v > 600 ? 2 : 0]); } return { a, L }; })(); const k = shut + '|' + grim + '|' + open; if (this.fk === k) return; this.fk = k;
+    const G = (x, s) => Math.exp(-x * x / (s * s)), ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    for (const [i, kind] of F.L) { let x = F.a[i * 3], y = F.a[i * 3 + 1], z = F.a[i * 3 + 2]; const ax = Math.abs(x), sx = Math.sign(x), y0 = y; if (kind !== 1) { const ex = G(ax - 0.034, 0.0165);
+        if (kind === 0) { const lid = ex * ss(1.6858, 1.6905, y0) * (1 - ss(1.6935, 1.703, y0)), low = ex * (1 - ss(1.6800, 1.6852, y0)) * ss(1.670, 1.678, y0); y -= lid * (0.0026 * grim + 0.0072 * shut); z += lid * 0.0012 * shut; y += low * (0.0013 * grim + 0.0010 * shut); y -= G(ax - 0.013, 0.013) * G(y0 - 1.7025, 0.0085) * 0.0046 * grim; x -= sx * G(ax - 0.012, 0.010) * G(y0 - 1.702, 0.009) * 0.0014 * grim; z += G(ax - 0.013, 0.012) * G(y0 - 1.7, 0.006) * 0.0013 * grim; y -= G(ax - 0.028, 0.009) * G(y0 - 1.610, 0.007) * 0.0026 * grim; y += G(ax, 0.02) * G(y0 - 1.602, 0.007) * 0.0011 * grim; }
+        const jaw = (1 - ss(1.6085, 1.6125, y0)) * ss(0.055, 0.09, z); y -= jaw * 0.0085 * open; z -= jaw * 0.002 * open; } P.array[i * 3] = x; P.array[i * 3 + 1] = y; P.array[i * 3 + 2] = z; } P.needsUpdate = true;
   }
   attach(bone, obj, off = V(), rot = null) { obj.traverse((c) => { if (c.isMesh) c.castShadow = true; }); obj.matrixAutoUpdate = false; this.root.add(obj); const m = new THREE.Matrix4().compose(off, rot || Q(), ONE); this.att.push([I[bone], obj, m]); return obj; }
   setLayer(l) { this.root.traverse((c) => c.layers.enable(l)); }
