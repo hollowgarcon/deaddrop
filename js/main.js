@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { env, settled, stats, tex } from './assets.js';
 import { loadPeople, DATA } from './people.js';
-import { stairs } from './stairs.js';
+import { StartWindow } from './window.js';
 import { G, makeSky, makeCity, makeTower, Mirror, LEVELSKY, FLOORS, baseY, bayX, ROOF, W, ST, NS, NB, BAY, PIL, SILL, HEAD, EXT } from './world.js';
 import { buildFloor, THEMES, FI } from './floors.js';
 import { Hero, Enemy, Nav, TYPES, WEAPONS, ZONE } from './actors.js';
@@ -48,7 +48,7 @@ class Game {
     this.room = Array.from({ length: 6 }, () => L(new THREE.PointLight(0xffffff, 0, 17, 1.7))); this.flash = L(new THREE.PointLight(0xffb060, 0, 9, 1.8)); this.boomL = L(new THREE.PointLight(0xff8a40, 0, 16, 1.6)); this.fill = L(new THREE.PointLight(0xaecbff, 1.2, 7, 1.5));
     this.vo = new Voice(this); this.ending = new Ending(this); this.heal = []; this.ck = 0; this.tw = 1; this.pace = 1; this.hero = new Hero(this); this.hero.equip(0); this.stealth = new Stealth(this); this.twist = new Twist(this); this.mom = new Moments(this); this.sway = 0; this.surge = 0; this.offx = this.offy = this.px = this.py = 0; this.buildPost(); $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); $('view').addEventListener('webglcontextrestored', () => { this.lost = false; this.setRes(); }); addEventListener('resize', () => this.resize()); this.resize(); this.bindInput();
     this.fx.floorAt = (p) => { const l = this.level; if (!l) return -1e9; const s = clamp(Math.floor((p.y - l.y0 + 0.35) / ST), 0, NS - 1); return l.T.id === 'roof' ? -1e9 : l.y0 + s * ST; }; this.fx.extra = (draw) => this.drawBullets(draw);
-    this.setFloor(0); await settled(); this.final.warm(this.r); await document.fonts.load('80px Aktura', 'Dead Drop').catch(() => {}); this.progress(1); this.toTitle(); this.last = performance.now(); this.r.setAnimationLoop(() => { if (!this.manual) this.frame(); });
+    this.setFloor(0); await settled(); this.final.warm(this.r); await Promise.all([document.fonts.load('80px Aktura', 'Dead Drop'), document.fonts.load('80px Synonym', 'Start')]).catch(() => {}); this.progress(1); this.toTitle(); this.last = performance.now(); this.r.setAnimationLoop(() => { if (!this.manual) this.frame(); });
   }
   progress(p) { $('load').style.setProperty('--p', clamp(p, 0, 1).toFixed(3)); }
   buildPost() {
@@ -67,7 +67,7 @@ class Game {
     });
     addEventListener('keyup', (e) => { if (K[e.code]) I[K[e.code]] = 0; if (AR[e.code]) I[AR[e.code]] = 0; }); addEventListener('blur', () => { for (const k in I) I[k] = 0; if (this.state === 'play' && !this.paused && !this.manual) this.pause(true); });
     addEventListener('pointermove', (e) => { this.px = e.clientX / innerWidth * 2 - 1; this.py = 1 - e.clientY / innerHeight * 2; this.mv = 1; }); $('view').addEventListener('pointerdown', (e) => { if (this.state === 'play') I.fire = 1; else if (this.state === 'intro') this.skip = 1; }); addEventListener('pointerup', () => { I.fire = 0; }); addEventListener('contextmenu', (e) => e.target.id === 'view' && e.preventDefault());
-    stairs($('go'), () => this.choose()); $('yes').onclick = () => this.startTutorial(); $('no').onclick = () => this.begin(0); $('skip').onclick = () => { this.pause(false); this.endTutorial(); }; $('resume').onclick = () => this.pause(false); $('quit').onclick = () => { this.pause(false); this.toTitle(); }; $('again').onclick = () => this.again(); $('home').onclick = $('home2').onclick = () => this.toTitle(); $('again2').onclick = () => this.begin(0);
+    this.win = new StartWindow($('go'), this.final, (n) => { if (n) return this.choose(); A.start(); setTimeout(() => A.play('glass', 0, 0.9), 30); }); $('yes').onclick = () => this.startTutorial(); $('no').onclick = () => this.begin(0); $('skip').onclick = () => { this.pause(false); this.endTutorial(); }; $('resume').onclick = () => this.pause(false); $('quit').onclick = () => { this.pause(false); this.toTitle(); }; $('again').onclick = () => this.again(); $('home').onclick = $('home2').onclick = () => this.toTitle(); $('again2').onclick = () => this.begin(0);
   }
   pause(p) { this.paused = p; $('pause').hidden = !p; $('skip').hidden = this.tut < 0; if (p) this.floorList(); document.body.classList.toggle('play', !p && this.state === 'play'); A.pause(p); if (p) $('resume').focus(); this.last = performance.now(); }
   // ---------------------------------------------------------------- flow
@@ -220,7 +220,7 @@ class Game {
     else { const mx = this.mx, my = this.my, z = clamp((h.p.z - 1.25) * 0.5, 0, 1.6), f = ease(clamp(h.flip, 0, 1)); P.set(h.p.x + 1.0 + mx * 1.35, h.p.y + 1.75 - f * 0.9 + my * 0.6, 5.0 + z); L.set(h.p.x + 1.0 + mx * 3.5, h.p.y - 1.15 + f * 0.7 + my * (my > 0 ? 3.6 : 2.3), -3); const bs = this.boss?.out && this.boss.p; this.duel = damp(this.duel || 0, bs ? 1 : 0, 3, rdt); if (bs) { const w = this.duel, bx = clamp(bs.x - h.p.x, -8, 8), by = clamp(bs.y - h.p.y, -5, 5); P.x += (bx * 0.4 - 0.8) * w; L.x += (bx * 0.4 - 0.8) * w; P.y += by * 0.4 * w; L.y += by * 0.4 * w; P.z += 2.6 * w; L.y += 1.1 * w; } k = 13; }
     if (S !== this.pcs && ['title', 'over', 'end'].includes(S)) k = 1e4; this.pcs = S; const f = 1 - Math.exp(-rdt * k); this.camP.lerp(P, f); this.camL.lerp(L, f); this.ck = damp(this.ck, 0, 11, rdt); c.position.copy(this.camP); c.position.z += this.ck * 0.42; c.position.y += this.ck * 0.05; { const f0 = (c.aspect < 1.2 ? 70 : 56) - (this.dv = damp(this.dv || 0, h.dive ? 1 : 0, 7, rdt)) * 6 + this.ck * 1.6; if (Math.abs(f0 - c.fov) > 0.02) { c.fov = f0; c.updateProjectionMatrix(); } } const s = h.shake * 0.11, t = this.time * 31; c.position.x += Math.sin(t) * s; c.position.y += Math.sin(t * 1.31 + 2) * s; c.up.set(Math.sin(t * 0.8) * s * 0.12 + h.lean * -0.05 + this.roll, 1, 0).normalize(); c.lookAt(this.camL); c.updateMatrixWorld();
   }
-  render() { this.mirror.render(this.r, this.scene, this.cam); this.comp.render(); }
+  render() { this.mirror.render(this.r, this.scene, this.cam); this.comp.render(); if (this.win) { const t = performance.now(); this.win.render(this.r, Math.min(0.05, (t - (this.wt || t)) / 1e3)); this.wt = t; } }
   // ---------------------------------------------------------------- HUD
   hud = {
     hurt: (a) => { const e = $('dir'); e.style.transform = `rotate(${a}rad)`; e.className = ''; void e.offsetWidth; e.className = 'on'; }, mark: (k) => { const e = $('mark'); e.className = ''; void e.offsetWidth; e.className = ['on', 'kill', 'no', 'crit'][k]; }, cross: (on) => { const c = $('cross'); c.style.transform = `translate(${(this.mx + 1) / 2 * innerWidth}px,${(1 - this.my) / 2 * innerHeight}px)`; c.classList.toggle('hot', !!on); c.classList.toggle('rel', this.hero.reloading > 0); c.classList.toggle('fire', this.hero.shotT < 0.06); }, hint: (h, done) => { const e = $('hint'); e.hidden = !h; e.innerHTML = h; e.classList.toggle('done', !!done); }, zone: (c) => { $('rl').className = c; },

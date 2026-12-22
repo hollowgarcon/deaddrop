@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://api.fontshare.com"><link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=aktura@400&display=block"><link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=synonym@400&display=block">
 <style>
 /* One idea: the rope is the interface. One orange line, one diamond (from the D in the title), plain words. */
-:root{color-scheme:dark;--rope:#ff6a21;--ink:#f6efe4;--sh:0 0 14px #0009,0 1px 2px #0008;--m:clamp(20px,3.4vw,52px);--rx:clamp(56px,10vw,210px);--f:min(40vh,22.4vw);--ty:max(9vh,calc(34vh - .62*var(--f)));--st:calc(var(--ty) + 1.02*var(--f));--sz:clamp(24px,min(3.9vw,6.8vh),66px);--rise:calc(var(--sz)*1.12)}
+:root{color-scheme:dark;--rope:#ff6a21;--ink:#f6efe4;--sh:0 0 14px #0009,0 1px 2px #0008;--m:clamp(20px,3.4vw,52px);--rx:clamp(56px,10vw,210px);--f:min(40vh,22.4vw);--ty:max(9vh,calc(34vh - .62*var(--f)));--st:calc(var(--ty) + 1.02*var(--f))}
 *{box-sizing:border-box;min-width:0;font-synthesis:none}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#120c09;color:var(--ink);font:400 18px/1.4 Synonym,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}body.play #view{cursor:none}
@@ -20,14 +20,14 @@ button::before{content:"";position:absolute;left:0;top:50%;width:13px;height:13p
 button::after{content:"";position:absolute;left:34px;right:18px;bottom:7px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .22s}
 button:hover::before,button:focus-visible::before{transform:rotate(45deg) scale(1.25)}button:hover::after,button:focus-visible::after{transform:none}button:focus-visible{outline:none}
 .scr h2{font-size:clamp(40px,6.4vw,96px);line-height:1;letter-spacing:-.025em;padding-left:34px}
-#title>.line,#load>.line{height:calc(var(--st) + var(--rise))}#title{background:linear-gradient(180deg,#1c0f08b8,#1c0f088c 34%,#1c0f0830 62%,#1c0f0800)}
-/* the button is a flight of steps: the rope runs along each one, then over the edge */
-#go{position:absolute;left:var(--rx);top:var(--st);display:flex;align-items:flex-start;padding:0;min-height:0;font-size:var(--sz);line-height:1;letter-spacing:-.02em;--w:max(3px,calc(.0245*var(--f)));text-shadow:0 0 16px #1c0f08,0 1px 3px #1c0f08c0}
-#go::before,#go::after{content:none}#go span{position:relative;display:block;height:var(--rise);padding:0 .34em 0 .42em;margin-left:calc(var(--w)/-2);margin-top:calc(var(--i)*var(--rise));border-bottom:var(--w) solid var(--rope);box-sizing:content-box}
-#go span::after{content:"";position:absolute;right:0;top:100%;width:var(--w);height:calc(var(--rise) + var(--w));background:var(--rope)}#go span:last-of-type::after{height:100vh}
-#go b{position:absolute;left:0;top:calc(var(--rise) + var(--w)/2);width:.44em;height:.44em;margin:-.22em;background:var(--ink);transform:rotate(45deg);box-shadow:0 0 0 .07em var(--rope);z-index:1}
-#go em{display:inline-block;font-style:normal;transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
-#title>.line,#load>.line{--w:max(3px,calc(.0245*var(--f)));width:var(--w);margin-left:calc(var(--w)/-2)}#load{background:#120c09;z-index:9;transition:opacity .5s}#load>.line{height:calc((var(--st) + var(--rise))*var(--p,0));transition:height .35s}#loadT{position:absolute;left:var(--rx);bottom:var(--m);margin:0;max-width:60ch}
+/* the opening is two things: the name, and a window to go through (drawn by window.js) */
+#title,#load{--wh:clamp(74px,min(19vh,13vw),190px);--gap:clamp(18px,5vh,56px);--top:max(5vh,calc(47vh - (1.05*var(--f) + var(--gap) + var(--wh))/2))}
+#title .t,#load .t{left:0;right:0;top:var(--top);text-align:center;text-indent:-.04em}
+#title{background:linear-gradient(180deg,#1c0f08b8,#1c0f0890 28%,#1c0f0800 56%)}
+#load{background:#120c09;z-index:9;transition:opacity .5s}#load .t{padding:.2em 0;margin-top:-.2em;color:transparent;background:linear-gradient(180deg,var(--ink) calc(8% + 84%*var(--p,0)),#f6efe424 0);-webkit-background-clip:text;background-clip:text}
+#loadT{position:absolute;left:var(--rx);right:var(--rx);bottom:var(--m);margin:0;text-align:center}
+#go{position:absolute;left:50%;top:calc(var(--top) + 1.05*var(--f) + var(--gap));width:calc(var(--wh)*2.5);height:var(--wh);margin-left:calc(var(--wh)*-1.25);padding:0;color:transparent;box-shadow:0 0 0 clamp(3px,.45vh,5px) var(--ink),0 10px 40px #120c0980}
+#go::before,#go::after{content:none}#go:hover,#go:focus-visible{box-shadow:0 0 0 clamp(4px,.7vh,7px) var(--ink),0 10px 40px #120c0980}#go{transition:box-shadow .16s}
 #fine{background:#000}#fine>.line{--w:max(3px,calc(.0245*var(--f)));width:var(--w);margin-left:calc(var(--w)/-2);height:calc(var(--st) + 12px)}#by{position:absolute;margin:0;left:calc(var(--rx) + 30px);top:calc(var(--st) - 6px);font-size:clamp(20px,2.1vw,30px)}#fine .on{top:calc(var(--st) + 64px);display:flex;gap:34px}#fine .on button{font-size:clamp(18px,1.6vw,24px)}#fine.in .t,#fine.in>.line{animation:fi 1.6s .5s both}#fine.in #by{animation:fi 1.4s 2.2s both}#fine.in .on{animation:fi 1s 4.2s both}@keyframes fi{0%{opacity:0;visibility:hidden}1%{visibility:visible}100%{opacity:1}}
 #pick,#over,#pause{background:linear-gradient(90deg,#120c09e0,#120c0966 60%,#120c0900)}#pick>.line,#over>.line{height:calc(50% + 132px)}#pick .on,#over .on{top:calc(50% - 96px)}#pick h2,#over h2{margin-bottom:22px}
 #over.fell>.line{height:calc(50% - 104px)}#over.fell>.line::after{content:"";position:absolute;left:-3px;bottom:-15px;width:9px;height:17px;background:linear-gradient(100deg,#0000 38%,var(--rope) 40% 52%,#0000 54%),linear-gradient(78deg,#0000 44%,var(--rope) 46% 58%,#0000 60%)}
@@ -57,8 +57,8 @@ body.pop #sub:not(:empty){width:max-content;max-width:84vw;background:#fff1bd;co
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#card.in{animation-timing-function:step-end}}
 </style></head><body>
 <canvas id="view"></canvas>
-<div id="load" class="scr"><h1 class="t">Dead Drop</h1><i class="line" id="bar"></i><p id="loadT"></p></div>
-<section id="title" class="scr" hidden><h1 class="t">Dead Drop</h1><i class="line"></i><button id="go" aria-label="Step off the roof"><b></b><span style="--i:0"><em>Step</em></span><span style="--i:1"><em>off</em></span><span style="--i:2"><em>the</em></span><span style="--i:3"><em>roof</em></span></button></section>
+<div id="load" class="scr"><h1 class="t">Dead Drop</h1><p id="loadT"></p></div>
+<section id="title" class="scr" hidden><h1 class="t">Dead Drop</h1><button id="go">Start</button></section>
 <section id="pick" class="scr" hidden><i class="line"></i><div class="on"><h2>First time on a rope?</h2><button id="yes">Play the tutorial</button><button id="no">Skip it</button></div></section>
 <div id="hud" hidden><div id="arrows"></div><div id="dir"></div><div id="grab" hidden><kbd>F</kbd></div>
 <div id="vit"><div id="hpw"><i id="hp"></i><i id="fo"></i></div><div id="lives"></div></div><div id="mag"><span id="ammo"></span><div id="rds"></div></div>
