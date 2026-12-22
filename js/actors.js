@@ -188,7 +188,7 @@ export class Enemy {
   step(v, dt) { const n = this.path[0]; if (!n) return 0; const ex = n.x - this.p.x, ez = n.z - this.p.z, d = Math.hypot(ex, ez); if (d < 0.18) { this.path.shift(); return this.path.length ? v : 0; } this.p.x += ex / d * Math.min(d, v * dt); this.p.z += ez / d * Math.min(d, v * dt); this.head = Math.atan2(ex, ez); return v; }
   turnTo(ty, dt, k) { let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += this.T.turn ? clamp(dy, -this.T.turn * dt, this.T.turn * dt) : dy * Math.min(1, dt * k); }
   think(dt) {
-    const g = this.g, T = this.T, h = g.hero; this.flinch = damp(this.flinch, 0, 5, dt); this.fl = damp(this.fl, 0, 18, dt); this.stag -= dt; if (this.draw > 0) { this.draw -= dt; if (this.draw <= 0) this.gun.visible = true; }
+    const g = this.g, T = this.T, h = g.hero; this.flinch = damp(this.flinch, 0, 5, dt); this.fl = damp(this.fl, 0, 13, dt); this.stag -= dt; if (this.draw > 0) { this.draw -= dt; if (this.draw <= 0) this.gun.visible = true; }
     this.float = damp(this.float, g.lift > 0 && !T.boss && !T.out ? 1 : 0, g.lift > 0 ? 2.2 : 6, dt);
     if (this.state === 'grab') return this.grabbed(dt); if (this.unaware) return this.patrol(dt); if (this.torch) { g.lightF < 0.35 ? this.beam(null, 1) : this.beamOff(); } else if (g.lightF < 0.3 && !T.boss && !T.out && !T.stone) this.beam(null, 1);
     this.t += dt; this.cool -= dt; this.guard -= dt; let mv = 0; if (this.float > 0.25) { this.state = 'idle'; this.wind = 0; this.cool = Math.max(this.cool, 0.8); g.freeToken(this); this.sp = damp(this.sp, 0, 8, dt); this.pose(dt); return; }

@@ -105,10 +105,10 @@ export function skinMaterial(id, part, o = {}) {
     if (part !== 'opacity') m.normalMap = tex(`${id}_${part}_n`, 1, 1);
     if (part === 'opacity') { m.alphaTest = 0.35; m.side = THREE.DoubleSide; m.roughness = 0.7; }
   }
-  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uAmt: { value: o.stone || part === 'head' && !o.tintHead ? 0 : (o.amt ?? 0) }, uFlash: { value: 0 }, uFlat: { value: o.flat ?? 0 }, uTear: { value: 0 }, uNoise: { value: tex('noise', 1, 1) }, uRim: { value: new THREE.Color(o.rim ?? 0) } };
+  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uAmt: { value: o.stone || part === 'head' && !o.tintHead ? 0 : (o.amt ?? 0) }, uFlash: { value: 0 }, uHitA: { value: 0 }, uFlat: { value: o.flat ?? 0 }, uTear: { value: 0 }, uNoise: { value: tex('noise', 1, 1) }, uRim: { value: new THREE.Color(o.rim ?? 0) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.userData.u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uTint,uRim;uniform float uAmt,uFlash,uTear,uFlat;uniform sampler2D uNoise;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uTint,uRim;uniform float uHitA,uAmt,uFlash,uTear,uFlat;uniform sampler2D uNoise;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
       lum=mix(lum,.36,uFlat);diffuseColor.rgb=mix(diffuseColor.rgb,uTint*(lum*1.6+.05),uAmt);
@@ -118,7 +118,7 @@ export function skinMaterial(id, part, o = {}) {
         float th=.93-uTear*.2;float e=nn.r*.75+nn.b*.25;float rip=smoothstep(th,th+.015,e);float edge=smoothstep(th-.05,th,e)-rip;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.48,.44),rip*.8);diffuseColor.rgb*=1.-edge*.7;}
       #endif`)
-      .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.6);outgoingLight+=uRim*fr;outgoingLight+=vec3(1.1,.5,.25)*uFlash*(.22+fr*1.6);\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.6);outgoingLight+=uRim*fr;outgoingLight+=vec3(1.1,.5,.25)*uFlash*(.22+fr*1.6);outgoingLight=mix(outgoingLight,vec3(2.6,.62,.10),uHitA);\n#include <opaque_fragment>`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-uHitA;');
   };
   m.customProgramCacheKey = () => 'person';
   return m;
@@ -180,7 +180,7 @@ export class Rig {
   }
   pos(n) { return this.p[I[n]]; }
   quat(n) { return this.q[I[n]]; }
-  flash(v) { for (const m of this.mats) m.userData.u.uFlash.value = v; }
+  flash(v) { const h = v > 0.42 ? 1 : 0; for (const m of this.mats) { m.userData.u.uFlash.value = v; m.userData.u.uHitA.value = h; } }
   tear(v) { for (const m of this.mats) m.userData.u.uTear.value = v; }
   glow(v) { for (const m of this.mats) m.emissiveIntensity = v; }
   dispose() { this.scene.remove(this.root); this.mats.forEach((m) => m.dispose()); this.mesh.skeleton.dispose(); this.dead = true; }
