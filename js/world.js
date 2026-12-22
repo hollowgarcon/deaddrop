@@ -1,6 +1,7 @@
 // Sky, city, tower shell, glass, and level geometry constants
 import * as THREE from 'three';
 import { tex } from './assets.js';
+import { buildCity } from './city.js';
 export const BAY = 4.4, NB = 7, W = BAY * NB, ST = 4.2, NS = 3, PITCH = 30, FLOORS = 8, PIL = 1.0, SILL = 0.45, HEAD = 3.55, EXT = 1; // EXT = layer mirrored in the glass
 export const baseY = (k) => 20 + (FLOORS - 1 - k) * PITCH, ROOF = baseY(0) + NS * ST + 1.2;
 export const bayX = (i) => (i - (NB - 1) / 2) * BAY;
@@ -29,24 +30,7 @@ export function makeSky(scene) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(10, 40, 24), m); s.frustumCulled = false; s.renderOrder = -10; s.layers.enable(EXT); scene.add(s); return s;
 }
 export function makeCity(scene) {
-  let seed = 11; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); const L = [];
-  for (let ix = -15; ix <= 15; ix++) for (let iz = -15; iz <= 15; iz++) {
-    const x = ix * 46 + 8, z = iz * 46 - 16, r = Math.hypot(x, z); if (Math.abs(ix) < 1 && iz > -1 && iz < 1 || r < 34 || r > 700) continue; if (Math.abs(x) < 44 && z > 0 && z < 44) continue;
-    const n = R() < 0.45 ? 2 : 1; for (let k = 0; k < n; k++) { const core = Math.exp(-r / 330), h = 16 + R() * 60 + (R() < 0.28 ? 130 * R() * core + 30 : 0) + core * 45, w = n === 2 ? 14 : 18 + R() * 14, d = 16 + R() * 14; L.push([x + (n === 2 ? (k ? 9 : -9) : 0), z, w, h * (z > 0 && z < 130 && Math.abs(x) < 90 ? 0.75 : 1), d]); if (R() < 0.4) L.push([x + (n === 2 ? (k ? 9 : -9) : 0), z, w * 0.6, h * 1.18, d * 0.6]); }
-  }
-  const m = new THREE.ShaderMaterial({ uniforms: G, vertexShader: `varying vec3 wp,n;varying float id;void main(){vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);wp=p.xyz;n=normal;id=fract(sin(dot(instanceMatrix[3].xz,vec2(1.31,7.7)))*437.5);gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `${NOISE}${SKY}uniform vec3 uFogC;varying vec3 wp,n;varying float id;void main(){vec3 N=normalize(n);float b=smoothstep(.15,.8,uNight);
-    vec3 base=mix(vec3(.13,.12,.125),mix(vec3(.23,.17,.13),vec3(.10,.13,.17),step(.5,id)),step(.3,id));float sun=max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight));
-    vec3 c=base*(vec3(2.4,1.25,.62)*sun+skyCol(vec3(N.x*.4,.6,N.z*.4),false)*1.1+.012);
-    if(abs(N.y)<.5){vec2 u=vec2(abs(N.x)>.5?wp.z:wp.x,wp.y)/vec2(2.2+id*1.4,3.4);vec2 f=fract(u),i=floor(u);vec2 fw2=fwidth(u);float far=smoothstep(.22,.75,max(fw2.x,fw2.y));float dist=length(wp-cameraPosition);float aa=clamp(1.-dist/420.,0.,1.);
-      float w=step(.14,f.x)*step(f.x,.86)*step(.22,f.y)*step(f.y,.84);float r=h21(i+id*91.);float on=step(mix(.93,.52+.3*fract(id*7.),b),r);
-      vec3 V=normalize(wp-cameraPosition),rf=reflect(V,N);vec3 gl=skyCol(normalize(vec3(rf.x,abs(rf.y)*.6+.05,rf.z)),false)*(.25+.65*pow(max(1.-abs(dot(V,N)),0.),3.));
-      w=mix(w,.44,far);c=mix(c,gl+c*.2,w*.8);vec3 lc=mix(vec3(1.,.62,.28),vec3(.75,.85,1.),step(.72,h21(i.yx+id)));on=mix(on,.4*b+.06,far);lc=mix(lc,vec3(.9,.68,.45),far);c+=w*on*lc*mix(.35,.85,b)*(.35+.65*h21(i*1.7))*(.5+.5*aa+.3);
-      float crown=smoothstep(.0,1.,0.);}
-    else c*=.6;
-    float d=length(wp-cameraPosition);float fg=1.-exp(-d*.0015*(1.+uRain*1.2));fg=max(fg,.55*exp(-max(wp.y,0.)*.03)*smoothstep(60.,320.,d));c=mix(c,uFogC,clamp(fg,0.,1.));c+=uFlash*.12*max(N.z*.5+.5,.2);gl_FragColor=vec4(c,1.);}`.replace('uniform vec3 uFogC;', 'uniform vec3 uFogC;uniform float uRain;') });
-  const im = new THREE.InstancedMesh(g, m, L.length), o = new THREE.Object3D(); L.forEach((b, i) => { o.position.set(b[0], 0, b[1]); o.scale.set(b[2], b[3], b[4]); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; im.layers.enable(EXT); scene.add(im); const up = im.clone(); up.scale.y = -1; up.visible = false; scene.add(up);
+  const im = buildCity(G, NOISE, SKY, EXT); scene.add(im); const up = im.clone(); up.scale.y = -1; up.visible = false; scene.add(up);
   const gm = new THREE.ShaderMaterial({ uniforms: G, vertexShader: `varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `${NOISE}${SKY}uniform vec3 uFogC;varying vec3 wp;float car(float along,float lane,float sp,float s){float x=along/13.+uTime*sp+s*17.;float i=floor(x);float f=fract(x)-.5;return step(.35,h21(vec2(i,s)))*exp(-f*f*160.)*exp(-lane*lane*5.);}
     void main(){vec2 q=(wp.xz-vec2(8.-23.,-16.-23.))/46.;vec2 f=(fract(q)-.5)*46.;vec2 i=floor(q);float n=smoothstep(.1,.7,uNight);
@@ -55,21 +39,23 @@ export function makeCity(scene) {
     if(onx&&!onz){float l=rd.x;c+=(1.-step(.12,abs(l)))*step(.5,fract(wp.z/6.))*.12;float a=car(wp.z,l-3.,.55*s.x,i.x*2.+s.x);c+=a*(s.x>0.?vec3(1.,.93,.75):vec3(1.,.06,.03))*mix(.5,2.6,n);}
     if(onz&&!onx){float l=rd.y;c+=(1.-step(.12,abs(l)))*step(.5,fract(wp.x/6.))*.12;float a=car(wp.x,l-3.,.5*s.y,i.y*2.+s.y+9.);c+=a*(s.y>0.?vec3(1.,.93,.75):vec3(1.,.06,.03))*mix(.5,2.6,n);}
     vec2 lp=vec2(rd.x-7.6,fract(wp.z/23.)*23.-11.5);vec2 lq=vec2(rd.y-7.6,fract(wp.x/23.)*23.-11.5);c+=vec3(1.,.55,.2)*n*(exp(-dot(lp,lp)*.06)+exp(-dot(lq,lq)*.06))*.42;
-    float d=length(wp-cameraPosition);c=mix(c,uFogC,1.-exp(-d*.0019));gl_FragColor=vec4(c,1.);}` });
-  const gr = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1700), gm); gr.rotation.x = -Math.PI / 2; gr.layers.enable(EXT); scene.add(gr);
+    float d=length(wp-cameraPosition);vec3 V=normalize(wp-cameraPosition);c=mix(c,mix(uFogC,skyCol(normalize(vec3(V.x,.0,V.z)),false),.9*smoothstep(120.,520.,d)),1.-exp(-d*.0011-pow(d/680.,3.)));gl_FragColor=vec4(c,1.);}` });
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600), gm); gr.rotation.x = -Math.PI / 2; gr.layers.enable(EXT); scene.add(gr);
   // the sea, for the wreck
   const sg = new THREE.PlaneGeometry(260, 200, 200, 150); sg.rotateX(-Math.PI / 2); const sm = new THREE.ShaderMaterial({ uniforms: G, side: THREE.DoubleSide, vertexShader: `${NOISE}uniform float uTime,uSwell;varying vec3 wp;varying float hh;float wv(vec2 p){float t=uTime;return sin(p.x*.16+t*1.1)*.55+sin(p.x*.09-p.y*.21+t*1.5)*.7+(vn(p*.22+t*.5)-.5)*1.9+(vn(p*.6-t*.8)-.5)*.7;}void main(){vec4 p=modelMatrix*vec4(position,1.);hh=wv(p.xz)*(1.+uSwell*.6);p.y+=hh;wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `${NOISE}${SKY}uniform vec3 uFogC;varying vec3 wp;varying float hh;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));if(N.y<0.)N=-N;N=normalize(N+vec3(fbm(wp.xz*1.3+uTime*.6)-.5,0.,fbm(wp.xz*1.3-uTime*.5+9.)-.5)*.7);vec3 V=normalize(wp-cameraPosition);float F=.04+.8*pow(1.-max(dot(-V,N),0.),4.);vec3 c=mix(vec3(.012,.055,.07),vec3(.05,.20,.20),smoothstep(-.6,1.8,hh));c+=skyCol(reflect(V,N),false)*F*2.2+vec3(.05,.08,.09)*max(N.y*.4+N.z*.5,0.);float fo=smoothstep(.55,.8,fbm(wp.xz*.8+vec2(uTime*.35,0.))+hh*.16);c=mix(c,vec3(.55,.62,.62),fo*.75);c+=uFlash*.2;c=mix(c,uFogC*1.2,1.-exp(-length(wp-cameraPosition)*.007));gl_FragColor=vec4(c,1.);}` });
   const sea = new THREE.Mesh(sg, sm); sea.frustumCulled = false; sea.visible = false; sea.layers.enable(EXT); scene.add(sea); return { city: im, up, ground: gr, sea };
 }
 // plain curtain wall for the parts of the tower between playable floors
-export function makeTower(scene) {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...G, uHole: { value: new THREE.Vector2(0, 0) } }, vertexShader: `varying vec3 wp,n;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;uniform float uCut,uWall;varying vec3 wp,n;void main(){if(wp.y<uCut)discard;vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
+export function makeTower(scene, mirror) {
+  const m = new THREE.ShaderMaterial({ uniforms: { ...G, uHole: { value: new THREE.Vector2(0, 0) }, uMir: mirror.tex, uMat: mirror.mat }, vertexShader: `varying vec3 wp,n;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;uniform sampler2D uMir;uniform mat4 uMat;uniform float uCut,uWall;varying vec3 wp,n;void main(){if(wp.y<uCut)discard;vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
     float xx=abs(N.x)>.5?wp.z:wp.x;vec2 u=vec2(xx/2.2+.5,wp.y/4.2);vec2 f=fract(u),i=floor(u);float fw=clamp(length(fwidth(u))*1.2,0.,.5);
     float mu=smoothstep(.035+fw,.03,min(f.x,1.-f.x)),sp=smoothstep(.13+fw,.12,f.y);float fr=max(mu,sp);
     vec3 V=normalize(wp-cameraPosition);vec3 NN=normalize(N+vec3(h21(i)-.5,h21(i+3.)-.5,0.)*.025);vec3 r=reflect(V,NN);float F=.10+.75*pow(max(1.-abs(dot(V,N)),0.),4.);
-    float bk=floor(r.x*16.+wp.y*.02),hs=h21(vec2(bk,3.));float sk=smoothstep(.0,.012,r.y+.04-.30*hs*hs*step(.25,h21(vec2(bk,7.))));vec3 g=mix(vec3(.03,.028,.03),skyCol(normalize(vec3(r.x,abs(r.y),r.z)),false),sk)*F*1.6+vec3(.004,.006,.009);
+    float az=atan(r.x,r.z);float sk=smoothstep(.0,.03,r.y-.03-.12*vn(vec2(az*8.,3.))-.06*vn(vec2(az*29.,7.)));vec3 rc=skyCol(normalize(vec3(r.x,abs(r.y),r.z)),false);rc*=mix(.35,1.,sk);
+    if(N.z>.5){vec4 q=uMat*vec4(wp,1.);vec2 muv=q.xy/max(q.w,1e-4)+(vec2(h21(i),h21(i+3.))-.5)*.02;rc=min(texture2D(uMir,clamp(muv,.002,.998)).rgb,vec3(6.));}
+    vec3 g=rc*(F*1.5+.06)+vec3(.004,.006,.009);
     float on=step(.80-.12*uNight,h21(i*1.3+4.));vec3 wc=mix(vec3(1.,.72,.42),vec3(.8,.9,1.),step(.6,h21(i+9.)));float bl=smoothstep(1.,.55,f.y+.35*h21(i+2.));float bd=smoothstep(.25,.5,abs(fract(wp.y*9.)-.5)*2.)*step(h21(i+5.)*1.1,f.y)*.75;float dt=.55+.45*vn(wp.xy*vec2(1.7,1.1)+i*3.);g+=on*wc*(.05+.12*h21(i+1.))*bl*(1.-bd)*dt*(.6+.5*uNight);
     vec3 c=vec3(.055,.057,.062)*(skyCol(vec3(0.,.7,.5),false)*2.+vec3(1.8,.9,.45)*max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight))+.02);c=mix(g,c,fr);if(uWall>.5){vec2 q=vec2(xx,wp.y);float gr=fbm(q*.9);vec3 w;float lt=.35+.9*(1.-smoothstep(0.,.8,uNight));
      if(uWall<1.5){vec2 bq=q/vec2(.46,.16);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=fract(bq);float m=step(.06,bf.x)*step(.13,bf.y);w=mix(vec3(.20,.185,.17),mix(vec3(.30,.13,.09),vec3(.22,.10,.075),h21(floor(bq))),m)*(.7+.6*gr)*lt*1.3;}
