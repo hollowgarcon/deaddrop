@@ -48,6 +48,6 @@ export class Ending {
   dark(t) {
     const g = this.g; g.U.uFade.value = 1; if (this.once('black', LAND)) { A.endCut(); g.hero.show(false); } if (this.once('radio', LAND + 1.3)) g.vo.say('voss', 'again', 3); if (this.once('end', LAND + 5.4)) this.done();
   }
-  clean() { this.on = false; const h = this.g.hero; h.rope.visible = true; G.uRain.value = 0; }
+  clean() { this.on = false; this.g.level.used = true; const h = this.g.hero; h.rope.visible = true; G.uRain.value = 0; }
   done() { const g = this.g; g.vo.hush(); this.clean(); A.endTitle(); g.fine(); }
 }
