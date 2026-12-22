@@ -1,16 +1,16 @@
 // Sky, city, tower shell, glass, and level geometry constants
 import * as THREE from 'three';
 import { tex } from './assets.js';
-export const BAY = 4.4, NB = 7, W = BAY * NB, ST = 4.2, NS = 3, PITCH = 44, PIL = 1.0, SILL = 0.45, HEAD = 3.55, EXT = 1; // EXT = layer mirrored in the glass
-export const baseY = (k) => 20 + (4 - k) * PITCH, ROOF = baseY(0) + NS * ST + 1.2;
+export const BAY = 4.4, NB = 7, W = BAY * NB, ST = 4.2, NS = 3, PITCH = 30, FLOORS = 8, PIL = 1.0, SILL = 0.45, HEAD = 3.55, EXT = 1; // EXT = layer mirrored in the glass
+export const baseY = (k) => 20 + (FLOORS - 1 - k) * PITCH, ROOF = baseY(0) + NS * ST + 1.2;
 export const bayX = (i) => (i - (NB - 1) / 2) * BAY;
 const V = (...a) => new THREE.Vector3(...a);
-export const G = { uTime: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uRainT: { value: 0 }, uSun: { value: V(-0.5, 0.2, 0.84).normalize() }, uFogC: { value: new THREE.Color(0.5, 0.3, 0.25) } };
+export const G = { uTime: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uRainT: { value: 0 }, uSun: { value: V(-0.5, 0.2, 0.84).normalize() }, uFogC: { value: new THREE.Color(0.5, 0.3, 0.25) }, uPale: { value: 0 }, uHill: { value: 0 }, uCut: { value: -99 }, uWall: { value: 0 }, uSwell: { value: 0 } };
 
 const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}`;
-const SKY = `uniform float uNight,uTime,uFlash;uniform vec3 uSun;
+const SKY = `uniform float uNight,uTime,uFlash,uPale,uHill;uniform vec3 uSun;
 vec3 skyCol(vec3 d,bool detail){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);
  vec3 dayT=vec3(.10,.17,.36),dayH=vec3(.98,.46,.20),dusT=vec3(.035,.05,.15),dusH=vec3(.40,.17,.24),niT=vec3(.006,.010,.026),niH=vec3(.035,.045,.085);
  float a=smoothstep(0.,.45,uNight),b=smoothstep(.4,.9,uNight);
@@ -22,6 +22,7 @@ vec3 skyCol(vec3 d,bool detail){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);
   c=mix(c,mix(sh,lit,ed+.25+.5*pow(s,3.)*(1.-b)),cl*.85*smoothstep(0.,.18,d.y));
   float st=step(.9975,h21(floor(d.xz/(d.y+.3)*180.)));c+=st*b*.5*(1.-cl);
   vec3 m=normalize(vec3(.42,.5,.75));float mm=dot(d,m);c+=b*(vec3(.85,.9,1.)*2.2*smoothstep(.99935,.9995,mm)+vec3(.12,.15,.22)*pow(max(mm,0.),220.))*(1.-cl*.7);}
+ if(uPale>0.){vec3 p=mix(vec3(1.05,.98,.86),vec3(.62,.62,.62),smoothstep(0.,.9,y))*(1.-.25*uHill);p=mix(p,vec3(1.45),step(uHill,.01));if(uHill>0.&&detail){float a=atan(d.x,d.z);for(int i=0;i<4;i++){float k=float(i);float hh=.30-.075*k+(fbm(vec2(a*(2.2+k*1.3)+k*9.,k))-.5)*(.36-.05*k);p=mix(p,mix(vec3(.62,.60,.56),vec3(.10,.10,.12),k/3.)*(1.+1.6*smoothstep(hh,hh-.22,d.y)),smoothstep(hh+.006,hh-.004,d.y));}vec3 m=normalize(vec3(-.42,.52,.74));p=mix(p,vec3(2.2,.22,.12),smoothstep(.9935,.9942,dot(d,m)));}c=mix(c,p,uPale);}
  c+=uFlash*vec3(.55,.62,.9)*(.4+y);return c;}`;
 export function makeSky(scene) {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: G, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`, fragmentShader: `${NOISE}${SKY}varying vec3 d;void main(){gl_FragColor=vec4(skyCol(normalize(d),true),1.);}` });
@@ -45,7 +46,7 @@ export function makeCity(scene) {
       float crown=smoothstep(.0,1.,0.);}
     else c*=.6;
     float d=length(wp-cameraPosition);float fg=1.-exp(-d*.0015*(1.+uRain*1.2));fg=max(fg,.55*exp(-max(wp.y,0.)*.03)*smoothstep(60.,320.,d));c=mix(c,uFogC,clamp(fg,0.,1.));c+=uFlash*.12*max(N.z*.5+.5,.2);gl_FragColor=vec4(c,1.);}`.replace('uniform vec3 uFogC;', 'uniform vec3 uFogC;uniform float uRain;') });
-  const im = new THREE.InstancedMesh(g, m, L.length), o = new THREE.Object3D(); L.forEach((b, i) => { o.position.set(b[0], 0, b[1]); o.scale.set(b[2], b[3], b[4]); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; im.layers.enable(EXT); scene.add(im);
+  const im = new THREE.InstancedMesh(g, m, L.length), o = new THREE.Object3D(); L.forEach((b, i) => { o.position.set(b[0], 0, b[1]); o.scale.set(b[2], b[3], b[4]); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; im.layers.enable(EXT); scene.add(im); const up = im.clone(); up.scale.y = -1; up.visible = false; scene.add(up);
   const gm = new THREE.ShaderMaterial({ uniforms: G, vertexShader: `varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `${NOISE}${SKY}uniform vec3 uFogC;varying vec3 wp;float car(float along,float lane,float sp,float s){float x=along/13.+uTime*sp+s*17.;float i=floor(x);float f=fract(x)-.5;return step(.35,h21(vec2(i,s)))*exp(-f*f*160.)*exp(-lane*lane*5.);}
     void main(){vec2 q=(wp.xz-vec2(8.-23.,-16.-23.))/46.;vec2 f=(fract(q)-.5)*46.;vec2 i=floor(q);float n=smoothstep(.1,.7,uNight);
@@ -56,17 +57,27 @@ export function makeCity(scene) {
     vec2 lp=vec2(rd.x-7.6,fract(wp.z/23.)*23.-11.5);vec2 lq=vec2(rd.y-7.6,fract(wp.x/23.)*23.-11.5);c+=vec3(1.,.55,.2)*n*(exp(-dot(lp,lp)*.06)+exp(-dot(lq,lq)*.06))*.42;
     float d=length(wp-cameraPosition);c=mix(c,uFogC,1.-exp(-d*.0019));gl_FragColor=vec4(c,1.);}` });
   const gr = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1700), gm); gr.rotation.x = -Math.PI / 2; gr.layers.enable(EXT); scene.add(gr);
+  // the sea, for the wreck
+  const sg = new THREE.PlaneGeometry(260, 200, 200, 150); sg.rotateX(-Math.PI / 2); const sm = new THREE.ShaderMaterial({ uniforms: G, side: THREE.DoubleSide, vertexShader: `${NOISE}uniform float uTime,uSwell;varying vec3 wp;varying float hh;float wv(vec2 p){float t=uTime;return sin(p.x*.16+t*1.1)*.55+sin(p.x*.09-p.y*.21+t*1.5)*.7+(vn(p*.22+t*.5)-.5)*1.9+(vn(p*.6-t*.8)-.5)*.7;}void main(){vec4 p=modelMatrix*vec4(position,1.);hh=wv(p.xz)*(1.+uSwell*.6);p.y+=hh;wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader: `${NOISE}${SKY}uniform vec3 uFogC;varying vec3 wp;varying float hh;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));if(N.y<0.)N=-N;N=normalize(N+vec3(fbm(wp.xz*1.3+uTime*.6)-.5,0.,fbm(wp.xz*1.3-uTime*.5+9.)-.5)*.7);vec3 V=normalize(wp-cameraPosition);float F=.04+.8*pow(1.-max(dot(-V,N),0.),4.);vec3 c=mix(vec3(.012,.055,.07),vec3(.05,.20,.20),smoothstep(-.6,1.8,hh));c+=skyCol(reflect(V,N),false)*F*2.2+vec3(.05,.08,.09)*max(N.y*.4+N.z*.5,0.);float fo=smoothstep(.55,.8,fbm(wp.xz*.8+vec2(uTime*.35,0.))+hh*.16);c=mix(c,vec3(.55,.62,.62),fo*.75);c+=uFlash*.2;c=mix(c,uFogC*1.2,1.-exp(-length(wp-cameraPosition)*.007));gl_FragColor=vec4(c,1.);}` });
+  const sea = new THREE.Mesh(sg, sm); sea.frustumCulled = false; sea.visible = false; sea.layers.enable(EXT); scene.add(sea); return { city: im, up, ground: gr, sea };
 }
 // plain curtain wall for the parts of the tower between playable floors
 export function makeTower(scene) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...G, uHole: { value: new THREE.Vector2(0, 0) } }, vertexShader: `varying vec3 wp,n;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;varying vec3 wp,n;void main(){vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
+    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;uniform float uCut,uWall;varying vec3 wp,n;void main(){if(wp.y<uCut)discard;vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
     float xx=abs(N.x)>.5?wp.z:wp.x;vec2 u=vec2(xx/2.2+.5,wp.y/4.2);vec2 f=fract(u),i=floor(u);float fw=clamp(length(fwidth(u))*1.2,0.,.5);
     float mu=smoothstep(.035+fw,.03,min(f.x,1.-f.x)),sp=smoothstep(.13+fw,.12,f.y);float fr=max(mu,sp);
     vec3 V=normalize(wp-cameraPosition);vec3 NN=normalize(N+vec3(h21(i)-.5,h21(i+3.)-.5,0.)*.025);vec3 r=reflect(V,NN);float F=.10+.75*pow(max(1.-abs(dot(V,N)),0.),4.);
-    float sk=smoothstep(-.02,.05,r.y+.12*sin(r.x*9.)*vn(vec2(r.x*14.,1.)));vec3 g=mix(vec3(.03,.028,.03),skyCol(normalize(vec3(r.x,abs(r.y),r.z)),false),sk)*F*1.6+vec3(.004,.006,.009);
+    float bk=floor(r.x*16.+wp.y*.02),hs=h21(vec2(bk,3.));float sk=smoothstep(.0,.012,r.y+.04-.30*hs*hs*step(.25,h21(vec2(bk,7.))));vec3 g=mix(vec3(.03,.028,.03),skyCol(normalize(vec3(r.x,abs(r.y),r.z)),false),sk)*F*1.6+vec3(.004,.006,.009);
     float on=step(.80-.12*uNight,h21(i*1.3+4.));vec3 wc=mix(vec3(1.,.72,.42),vec3(.8,.9,1.),step(.6,h21(i+9.)));float bl=smoothstep(1.,.55,f.y+.35*h21(i+2.));float bd=smoothstep(.25,.5,abs(fract(wp.y*9.)-.5)*2.)*step(h21(i+5.)*1.1,f.y)*.75;float dt=.55+.45*vn(wp.xy*vec2(1.7,1.1)+i*3.);g+=on*wc*(.05+.12*h21(i+1.))*bl*(1.-bd)*dt*(.6+.5*uNight);
-    vec3 c=vec3(.055,.057,.062)*(skyCol(vec3(0.,.7,.5),false)*2.+vec3(1.8,.9,.45)*max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight))+.02);c=mix(g,c,fr);c+=uFlash*.1;
+    vec3 c=vec3(.055,.057,.062)*(skyCol(vec3(0.,.7,.5),false)*2.+vec3(1.8,.9,.45)*max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight))+.02);c=mix(g,c,fr);if(uWall>.5){vec2 q=vec2(xx,wp.y);float gr=fbm(q*.9);vec3 w;float lt=.35+.9*(1.-smoothstep(0.,.8,uNight));
+     if(uWall<1.5){vec2 bq=q/vec2(.46,.16);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=fract(bq);float m=step(.06,bf.x)*step(.13,bf.y);w=mix(vec3(.20,.185,.17),mix(vec3(.30,.13,.09),vec3(.22,.10,.075),h21(floor(bq))),m)*(.7+.6*gr)*lt*1.3;}
+     else if(uWall<2.5){vec2 bq=q/vec2(1.5,.7);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=fract(bq);float m=step(.025,bf.x)*step(.05,bf.y);w=vec3(.62,.56,.47)*(.72+.3*gr+.12*h21(floor(bq)))*mix(.35,1.,m)*lt*1.5;}
+     else if(uWall<3.5){float pr=q.y/.36;float pf=fract(pr);w=vec3(.24,.16,.10)*(.45+.6*fbm(vec2(q.x*.5+floor(pr)*7.,q.y*6.)))*smoothstep(0.,.14,pf)*lt*2.1;w*=1.-.6*smoothstep(.045,.02,length(vec2(fract(q.x/2.2+floor(pr)*.37)*2.2-.2,(pf-.5)*.36)));}
+     else if(uWall<4.5){float pl=smoothstep(.16,.13,min(f.x,1.-f.x)*2.2)+smoothstep(.15,.13,f.y);w=mix(vec3(.80,.75,.66)*(.85+.25*gr),vec3(.12,.10,.09)*(.8+.5*gr),clamp(pl,0.,1.));}
+     else w=vec3(.72)*(.86+.18*gr)*mix(1.,.4,fr);
+     c=w;}c+=uFlash*.1;
     float d=length(wp-cameraPosition);c=mix(c,skyCol(vec3(0.,.02,-1.),false),1.-exp(-d*.0016));gl_FragColor=vec4(c,1.);}` });
   const TW = W + 2.4, t = new THREE.Mesh(new THREE.BoxGeometry(TW, ROOF, TW), m); t.position.set(0, ROOF / 2, -TW / 2 + 0.02); scene.add(t);
   const g = new THREE.Group(), cm = new THREE.MeshStandardMaterial({ map: tex('concrete_c', 8, 1, true), normalMap: tex('concrete_n', 8, 1), roughness: 0.9, color: 0x9a958e });
@@ -88,8 +99,8 @@ export class Mirror {
 }
 export function glassMaterial(mirror, o = {}) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { ...G, uMir: mirror.tex, uMat: mirror.mat, uCrack: { value: 0 }, uHit: { value: new THREE.Vector2() }, uTint: { value: new THREE.Color(o.tint ?? 0x0a1216) }, uPaper: { value: o.paper ? 1 : 0 }, uStr: { value: o.str ?? 1 }, uNoise: { value: tex('noise', 1, 1) } },
-    vertexShader: `varying vec3 wp;varying vec2 vUv;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    uniforms: { ...G, uMir: mirror.tex, uMat: mirror.mat, uCrack: { value: 0 }, uBulge: { value: 0 }, uHit: { value: new THREE.Vector2() }, uTint: { value: new THREE.Color(o.tint ?? 0x0a1216) }, uPaper: { value: o.paper ? 1 : 0 }, uStr: { value: o.str ?? 1 }, uNoise: { value: tex('noise', 1, 1) } },
+    vertexShader: `uniform float uBulge;uniform vec2 uHit;varying vec3 wp;varying vec2 vUv;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);float eg=16.*uv.x*(1.-uv.x)*uv.y*(1.-uv.y);p.z+=uBulge*eg*(.35+.65*exp(-6.*dot(uv-uHit,uv-uHit)));wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `${NOISE}uniform sampler2D uMir,uNoise;uniform mat4 uMat;uniform float uCrack,uTime,uRain,uPaper,uStr,uFlash;uniform vec2 uHit;uniform vec3 uTint;varying vec3 wp;varying vec2 vUv;
     void main(){vec3 V=normalize(cameraPosition-wp);float F=mix(.075,1.,pow(max(1.-abs(V.z),0.),3.2))*uStr;vec2 nn=vec2(0.);float wet=0.;
      nn+=(texture2D(uNoise,wp.xy*.11).rg-.5)*.012;
@@ -99,5 +110,5 @@ export function glassMaterial(mirror, o = {}) {
      vec4 m=uMat*vec4(wp,1.);vec2 uv=m.xy/max(m.w,1e-4)+nn;vec3 R=texture2D(uMir,clamp(uv,.002,.998)).rgb;R=min(R,vec3(7.));
      vec3 c=R*F+uTint*.05+wet*R*.35+ck*(R*.5+.10)+uFlash*.03;float a=clamp(F*.55+.07+wet*.15+ck*.55,0.,1.);gl_FragColor=vec4(c,a);}` });
 }
-export const LEVELSKY = [{ n: 0.0, r: 0, fog: [0.62, 0.34, 0.22] }, { n: 0.4, r: 0, fog: [0.24, 0.12, 0.17] }, { n: 0.68, r: 0.0, fog: [0.055, 0.045, 0.075] }, { n: 0.88, r: 0.85, fog: [0.026, 0.032, 0.05] }, { n: 1, r: 1, fog: [0.018, 0.026, 0.04] }];
+export const LEVELSKY = [{ n: 0.0, r: 0, fog: [0.62, 0.34, 0.22] }, { n: 0.4, r: 0, fog: [0.24, 0.12, 0.17] }, { n: 0.5, r: 0, fog: [0.16, 0.09, 0.15] }, { n: 0.72, r: 0, fog: [0.055, 0.045, 0.075] }, { n: 0.12, r: 0, fog: [0.8, 0.62, 0.44] }, { n: 0.95, r: 1, fog: [0.05, 0.075, 0.08] }, { n: 0.8, r: 0.5, fog: [0.75, 0.7, 0.62] }, { n: 0, r: 0, fog: [1.3, 1.3, 1.3] }];
 export { NOISE };

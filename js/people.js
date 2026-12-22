@@ -25,6 +25,7 @@ SOFTWARE.
 // Characters: one shared 54-bone skeleton, posed in world space from joint targets (IK) or from a ragdoll.
 import * as THREE from 'three';
 import { tex, flat } from './assets.js';
+import { gun2 } from './wear.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const DATA = {};
 const geoCache = {};
@@ -117,7 +118,7 @@ export function skinMaterial(id, part, o = {}) {
         float th=.93-uTear*.2;float e=nn.r*.75+nn.b*.25;float rip=smoothstep(th,th+.015,e);float edge=smoothstep(th-.05,th,e)-rip;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.48,.44),rip*.8);diffuseColor.rgb*=1.-edge*.7;}
       #endif`)
-      .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=uRim*fr;outgoingLight+=vec3(1.1,.5,.25)*uFlash*(.22+fr*1.6);\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.6);outgoingLight+=uRim*fr;outgoingLight+=vec3(1.1,.5,.25)*uFlash*(.22+fr*1.6);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'person';
   return m;
@@ -199,7 +200,7 @@ export class Ragdoll {
   }
   push(at, dir, f) { for (const k of RN) { const n = this.n[k], d = n.p.distanceTo(at); if (d < 0.9) n.o.addScaledVector(dir, -f * (1 - d / 0.9) / 60); } this.rest = 0; }
   step(dt, collide) {
-    this.age += dt; if (this.rest > 0.7) return; const s = Math.min(2, Math.max(1, Math.round(dt * 60))), g = 11 * (1 / 60) ** 2; let mv = 0;
+    this.age += dt; if (this.rest > 0.7) return; const s = Math.min(2, Math.max(1, Math.round(dt * 60))), g = 11 * (1 / 60) ** 2 * (this.gd ?? 1); let mv = 0;
     for (let i = 0; i < s; i++) {
       for (const k of RN) { const n = this.n[k]; _t.copy(n.p); const vx = (n.p.x - n.o.x) * 0.992, vy = (n.p.y - n.o.y) * 0.995, vz = (n.p.z - n.o.z) * 0.992; mv = Math.max(mv, vx * vx + vy * vy + vz * vz); n.p.x += vx; n.p.y += vy - g; n.p.z += vz; n.o.copy(_t); }
       for (let it = 0; it < 7; it++) {
@@ -279,6 +280,7 @@ export function harness(rig) {
 
 // ---------- weapons: barrel along +z, grip at origin ----------
 export function gun(type) {
+  if (type === 'revolver' || type === 'blunderbuss') return gun2(type, tex);
   const g = new THREE.Group(), st = std(0x1c1e22, 0.32, 0.85), bk = std(0x0d0e10, 0.6, 0.2), wd = new THREE.MeshStandardMaterial({ map: tex('walnut_c', 0.5, 0.5, true), roughness: 0.45, color: 0xd8b48e }), br = std(0xc29a4a, 0.3, 0.95), cy = (r, l, m, r2 = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, 14), m); c.rotation.x = Math.PI / 2; return c; }, put = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
   const tip = V(0, 0.05, 0.3);
   if (type === 'pistol') { put(box(0.026, 0.032, 0.19, st), 0, 0.052, 0.075); put(box(0.022, 0.018, 0.17, bk), 0, 0.03, 0.075); const h = put(box(0.025, 0.1, 0.042, bk), 0, -0.018, 0); h.rotation.x = 0.2; put(cy(0.008, 0.02, bk), 0, 0.054, 0.175); put(cy(0.013, 0.1, bk), 0, 0.053, 0.225); put(box(0.004, 0.008, 0.01, st), 0, 0.072, 0.16); tip.set(0, 0.053, 0.29); }
@@ -286,7 +288,7 @@ export function gun(type) {
   if (type === 'rifle') { put(box(0.036, 0.055, 0.62, wd), 0, 0.03, 0.2); put(box(0.032, 0.05, 0.24, st), 0, 0.066, 0.06); put(cy(0.011, 0.34, st), 0, 0.066, 0.62); put(box(0.034, 0.1, 0.27, wd), 0, -0.015, -0.2).rotation.x = -0.2; put(box(0.03, 0.07, 0.06, wd), 0, -0.01, -0.03).rotation.x = 0.5; put(cy(0.006, 0.05, br), 0.03, 0.07, 0.02).rotation.set(0, 0, 1.2); g.userData.mag = put(box(0.028, 0.09, 0.06, st), 0, -0.02, 0.09); put(box(0.004, 0.018, 0.01, st), 0, 0.088, 0.77); tip.set(0, 0.066, 0.8); }
   if (type === 'lmg') { put(box(0.07, 0.1, 0.42, st), 0, 0.05, 0.1); put(cy(0.03, 0.4, st), 0, 0.06, 0.5); put(cy(0.014, 0.2, bk), 0, 0.06, 0.76); put(box(0.13, 0.13, 0.13, std(0x3b4027, 0.7, 0.2)), 0.06, -0.05, 0.12); put(box(0.035, 0.11, 0.05, bk), 0, -0.04, -0.03).rotation.x = 0.2; put(box(0.05, 0.1, 0.22, bk), 0, 0.03, -0.22); for (const q of [1, -1]) { const b = put(cy(0.007, 0.26, st), 0.05 * q, -0.05, 0.55); b.rotation.set(0.25, 0, 0.35 * q); } tip.set(0, 0.06, 0.87); }
   if (type === 'crossbow') { put(box(0.045, 0.06, 0.55, new THREE.MeshStandardMaterial({ map: tex('darkwood_c', 0.6, 0.6, true), color: 0xffffff, roughness: 0.4 })), 0, 0.03, 0.14); g.userData.mag = put(box(0.05, 0.13, 0.15, std(0x5a0e10, 0.35, 0.2)), 0, 0.12, 0.09); put(box(0.054, 0.012, 0.155, br), 0, 0.185, 0.09); put(box(0.054, 0.012, 0.155, br), 0, 0.06, 0.09); put(box(0.03, 0.1, 0.045, std(0x1a1010, 0.8)), 0, -0.03, -0.02).rotation.x = 0.25; const c = new THREE.CatmullRomCurve3([V(-0.27, 0, -0.1), V(-0.15, 0, 0), V(0, 0, 0.025), V(0.15, 0, 0), V(0.27, 0, -0.1)]); const a = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.013, 7), std(0x1a0d08, 0.3)); put(a, 0, 0.055, 0.39); const s = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.27, 0, -0.1), V(0, 0, -0.14), V(0.27, 0, -0.1)]), 8, 0.002, 4), std(0xd8c9a0)); put(s, 0, 0.062, 0.39); tip.set(0, 0.07, 0.48); }
-  if (type === 'relic') { const gl = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.6, 3.4) }), so = new THREE.MeshStandardMaterial({ map: tex('stone_c', 0.4, 0.4, true), roughness: 0.8, normalMap: tex('glyph_n', 0.5, 0.5) }); put(box(0.05, 0.07, 0.34, so), 0, 0.04, 0.1); put(box(0.034, 0.1, 0.045, so), 0, -0.03, -0.02).rotation.x = 0.25; for (const q of [1, -1]) { const b = put(box(0.012, 0.045, 0.34, br), 0.035 * q, 0.05, 0.35); b.rotation.y = -0.06 * q; } g.userData.mag = g.userData.core = put(new THREE.Mesh(new THREE.OctahedronGeometry(0.034), gl), 0, 0.055, 0.31); for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.TorusGeometry(0.045 - i * 0.006, 0.006, 6, 20), br), 0, 0.05, 0.2 + i * 0.13); tip.set(0, 0.055, 0.54); }
+  if (type === 'relic') { const gl = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.8, 2.4) }), so = std(0xf0641e, 0.3, 0.3); put(box(0.05, 0.07, 0.34, so), 0, 0.04, 0.1); put(box(0.034, 0.1, 0.045, so), 0, -0.03, -0.02).rotation.x = 0.25; for (const q of [1, -1]) { const b = put(box(0.012, 0.045, 0.34, br), 0.035 * q, 0.05, 0.35); b.rotation.y = -0.06 * q; } g.userData.mag = g.userData.core = put(new THREE.Mesh(new THREE.OctahedronGeometry(0.034), gl), 0, 0.055, 0.31); for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.TorusGeometry(0.045 - i * 0.006, 0.006, 6, 20), br), 0, 0.05, 0.2 + i * 0.13); tip.set(0, 0.055, 0.54); }
   if (type === 'katana') { const s = new THREE.Shape(); s.moveTo(-0.014, 0); s.lineTo(0.014, 0); s.lineTo(0.012, 0.7); s.lineTo(-0.01, 0.76); s.lineTo(-0.014, 0.7); const b = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.005, bevelEnabled: false }), std(0xe8edf2, 0.12, 1)); b.rotation.x = Math.PI / 2; b.rotation.y = 0; put(b, 0, 0.0, 0.1); put(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 18), br), 0, 0, 0.095).rotation.x = Math.PI / 2; put(cy(0.014, 0.25, std(0x15151c, 0.8)), 0, 0, -0.03); tip.set(0, 0, 0.8); }
   if (type === 'bow') { const c = new THREE.CatmullRomCurve3([V(0, 0.98, -0.2), V(0, 0.7, 0.03), V(0, 0.25, 0.05), V(0, 0, 0), V(0, -0.3, 0.05), V(0, -0.5, 0.0), V(0, -0.62, -0.16)]); put(new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.012, 7), std(0x140a08, 0.3)), 0, 0, 0); g.userData.str = put(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0.98, -0.2), V(0, 0, -0.2), V(0, -0.62, -0.16)]), new THREE.LineBasicMaterial({ color: 0xe8dcc0 })), 0, 0, 0); tip.set(0, 0, 0.1); }
   if (type === 'staff') { put(cy(0.02, 1.5, std(0x6b5a44, 0.8)), 0, 0, 0.1); const gl = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.2, 3) }); put(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gl), 0, 0, 0.92); put(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 24, 5), br), 0, 0, 0.92); tip.set(0, 0, 1); }

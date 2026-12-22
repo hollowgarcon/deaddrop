@@ -21,9 +21,9 @@ function tone(t, dur, type, fr, g, out, fr2, at = 0.002, lp) { const s = C.creat
 function voice(t, fr, F, d, g, out, bend) { const s = C.createOscillator(), e = C.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(fr, t); s.frequency.linearRampToValueAtTime(fr * bend, t + d); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(g, t + 0.03); e.gain.exponentialRampToValueAtTime(0.0001, t + d); for (const q of F) { const b = C.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = q; b.Q.value = 6; s.connect(b).connect(e); } e.connect(out); s.start(t); s.stop(t + d + 0.03); }
 const last = {};
 // ---------- recorded sounds: any name listed in sfx/list.js plays from file, everything else stays synthesised
-const REC = {}, LV = { pistol: 0.6, smg: 0.62, rifle: 0.95, crossbow: 0.75, relic: 0.55, egun: 0.5, erifle: 0.7, ebow: 0.5, crack: 0.45, glass: 0.75, paper: 0.6, boom: 1.05, hit: 0.6, thud: 0.7, stone: 0.55, metal: 0.6, wall: 0.35, step: 0.26, skid: 0.3, swing: 0.4, rope: 0.4, magout: 0.4, magin: 0.5, rack: 0.45, hurt: 0.55, huh: 0.5, shout: 0.65, cry: 0.5, alarm: 0.55, powerdown: 0.6, slash: 0.5, clang: 0.5, flash: 0.75, roar: 1, thunder: 0.9, siren: 0.45, whistle: 0.4, cards: 0.45, vault: 0.9 }, ALIAS = { head: 'hit' };
+const REC = {}, LV = { pistol: 0.6, smg: 0.62, rifle: 0.95, crossbow: 0.75, relic: 0.55, egun: 0.5, erifle: 0.7, ebow: 0.5, crack: 0.45, glass: 0.75, paper: 0.6, boom: 1.05, hit: 0.6, thud: 0.7, stone: 0.55, metal: 0.6, wall: 0.35, step: 0.26, skid: 0.3, swing: 0.4, rope: 0.4, magout: 0.4, magin: 0.5, rack: 0.45, hurt: 0.55, huh: 0.5, shout: 0.65, cry: 0.5, alarm: 0.55, powerdown: 0.6, slash: 0.5, clang: 0.5, flash: 0.75, roar: 1, thunder: 0.9, siren: 0.45, whistle: 0.4, cards: 0.45, vault: 0.9, revolver: 0.95, blunder: 1, heli: 0.8, wave: 1, zap: 0.55, plane: 1, creak: 0.7 }, ALIAS = { head: 'hit', blunderbuss: 'blunder', rocket: 'plane' };
 async function loadRec() { let L; try { L = (await import('../sfx/list.js')).default; } catch { return; } await Promise.all(Object.entries(L).map(async ([k, fs]) => { const b = []; for (const f of fs) try { b.push(await C.decodeAudioData(await (await fetch('sfx/' + f)).arrayBuffer())); } catch {} if (b.length) REC[k] = b; })); for (const [k, slot, g] of [['wind', windG, 1.5], ['rain', rainG, 2.4]]) if (REC[k]) { const s = C.createBufferSource(), v = C.createGain(); s.buffer = REC[k][0]; s.loop = true; v.gain.value = g; s.connect(v).connect(slot[0]); slot[2]?.disconnect(); s.start(); } }
-const PUNCH = { smg: 165, rifle: 125, pistol: 190 }; // a little low-end weight under your own guns
+const PUNCH = { revolver: 120, blunderbuss: 95, smg: 165, rifle: 125, pistol: 190 }; // a little low-end weight under your own guns
 const recorded = (k) => REC[k] || REC[ALIAS[k]];
 export function play(k, x = 0, v = 1) {
   if (!C || muted || C.state !== 'running') return; const t = now(); if (last[k] && t - last[k] < 0.028) return; last[k] = t; const p = pan(x), g = C.createGain(); g.gain.value = v; p.connect(g); g.connect(sfx); const wet = C.createGain(); wet.gain.value = 0.35; g.connect(wet).connect(verb); const r = 0.94 + Math.random() * 0.12; const bank = recorded(k); if (bank) { const s = C.createBufferSource(), e = C.createGain(); s.buffer = bank[Math.floor(Math.random() * bank.length)]; s.playbackRate.value = ['alarm', 'siren', 'rope'].includes(k) ? 1 : r; e.gain.value = LV[k] ?? LV[ALIAS[k]] ?? 0.85; s.connect(e).connect(p); wet.gain.value = 0.1; s.start(t); if (PUNCH[k]) tone(t, 0.11, 'sine', PUNCH[k], 0.42, p, 44); if (k === 'head') tone(t, 0.12, 'triangle', 1250, 0.16, p, 1180); return; }
@@ -41,9 +41,9 @@ const PAD = 0.5;
 async function fetchTrack(k) { if (!C || !ML?.[k] || MB[k]) return; MB[k] = 1; for (let i = 0; i < 3; i++) try { const r = await fetch('music/' + k + '.mp3'); if (!r.ok) throw 0; MB[k] = await C.decodeAudioData(await r.arrayBuffer()); tune(); return; } catch { await new Promise((q) => setTimeout(q, 800 * (i + 1))); } delete MB[k]; }
 async function stock() { // current floor first, then the next one; drop the rest to save memory
   if (!C) return; if (!ML) { try { ML = (await import('../music/list.js')).default; } catch { return; } }
-  const n = song === -1 || song === 'title' ? 0 : song, L = [want, 'calm' + n, 'fight' + n, 'boss' + n, 'title', 'calm' + (n + 1)];
+  const n = song === -1 || song === 'title' ? '0' : song, L = [want, 'calm' + n, 'fight' + n, 'boss' + n, 'title', ...(nxt ? ['calm' + nxt] : [])].map(nm);
   for (const k of Object.keys(MB)) if (!L.includes(k) && MB[k] !== 1 && live?.k !== k) delete MB[k];
-  for (const k of L) await fetchTrack(k);
+  const me = (stock.n = (stock.n || 0) + 1); for (const k of L) { if (stock.n !== me) return; await fetchTrack(k); }
 }
 function tune() {
   if (C && !want && live) { live.g.gain.setTargetAtTime(0, now(), 0.4); live.s.stop(now() + 3); live = null; } if (!C || !want || live?.k === want) return; const b = MB[want]; if (!b || b === 1) return;
@@ -51,7 +51,8 @@ function tune() {
   if (live) { const o = live; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, (up ? 0.5 : 2.4) / 3); o.s.stop(t + (up ? 2 : 6)); }
   s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = Math.min(b.duration, PAD + ML[want]); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(want === 'title' ? 1.6 : 1, t + d); s.connect(g).connect(mus); s.start(t, PAD); live = { k: want, s, g };
 }
-const pick = () => { want = song === 'title' ? 'title' : song === -1 ? '' : (heat >= 2 ? 'boss' : heat > 0 ? 'fight' : 'calm') + song; tune(); };
-export function music(n, h = 0) { const c = n !== song; song = n; heat = h; pick(); if (c) stock(); }
+let nxt = ''; const nm = (k) => ({ calmend: 'calm4', fightend: 'bossend' })[k] || k;
+const pick = () => { want = nm(song === 'title' ? 'title' : song === -1 ? '' : (heat >= 2 ? 'boss' : heat > 0 ? 'fight' : 'calm') + song); tune(); };
+export function music(n, h = 0, next = '') { const c = n !== song; song = n; heat = h; nxt = next; pick(); if (c) stock(); }
 export const setHeat = (h) => { heat = h; pick(); };
 export const nowPlaying = () => [live?.k, want];
