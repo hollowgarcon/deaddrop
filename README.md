@@ -13,7 +13,7 @@ Eight floors, eight eras, eight bosses. Each era is drawn in its own art style.
 | ![Head office](docs/1-office.jpg) **Now.** Head office, drawn as film | ![Casino](docs/2-casino.jpg) **1986.** The Fortune casino, on VHS |
 | ![TV studio](docs/3-studio.jpg) **1967.** Television studio, as pop art | ![War room](docs/4-war-room.jpg) **1944.** The war room, as newsreel |
 | ![Opera house](docs/5-opera.jpg) **1889.** The opera house, as an etching | ![Wreck](docs/6-wreck.jpg) **1718.** The wreck, in oil paint |
-| ![Castle](docs/7-castle.jpg) **1573.** The castle, in ink | ![The other roof](docs/8-other-roof.jpg) **?** The other roof |
+| ![Castle](docs/7-castle.jpg) **1573.** The castle, in ink | ![The other roof](docs/8-other-roof.jpg) **** The other roof |
 
 ## Play it
 
