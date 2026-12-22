@@ -2,8 +2,6 @@
 
 A third-person shooter that runs in the browser. You rappel down the outside of a tower and shoot in through the windows. Every floor down is another year back.
 
-![Title screen](docs/title.jpg)
-
 Your name is Kade. Your boss, Voss, has just had you thrown off the job and the roof. The only way out is down, and the tower keeps everything that was ever there before.
 
 Eight floors, eight eras, eight bosses. Each era is drawn in its own art style.
