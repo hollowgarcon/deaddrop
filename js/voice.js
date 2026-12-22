@@ -18,9 +18,9 @@ export const TXT = {
 const BOSS = ['brandt', 'pitboss', 'host', 'general', 'illusionist', 'captain', 'shogun', 'voss'], ARR = [['voss', 'r0'], ['kade', 'r1'], ['voss', 'r2'], ['voss', 'r3'], ['kade', 'r4'], ['voss', 'r5'], ['voss', 'r6'], ['voss', 'r7']];
 // importance: 3 is story and always gets said, 2 is a reaction, 1 is a taunt and gives way to anything
 export class Voice {
-  constructor(g) { this.g = g; this.q = []; this.cur = null; this.reset(); }
+  constructor(g) { A.voxPre(ARR.slice(0, 2).map((a) => a.join('_'))); this.g = g; this.q = []; this.cur = null; this.reset(); }
   reset() { this.bag = []; this.taunt = 5; this.sn = 0; this.sT = 0; this.half = 0; }
-  load(k) { const n = []; for (const w of [BOSS[k], 'voss', 'kade']) for (const id in TXT[w] || {}) { const c = id[0], d = +id.slice(1); if (w === BOSS[k] || (c === 'r' && d === k) || (c === 'm' && d === k) || (c === 'a' && d === k) || (k === 0 && id === 'k0') || (k === 7 && w === 'kade' && !/\d/.test(id))) n.push(w + '_' + id); } A.voxLoad([...new Set(n)]); }
+  load(k) { const n = []; for (const w of [BOSS[k], 'voss', 'kade']) for (const id in TXT[w] || {}) { const c = id[0], d = +id.slice(1); if (w === BOSS[k] || (c === 'r' && d === k) || (c === 'm' && d === k) || (c === 'a' && d === k) || (k === 0 && id === 'k0') || (k === 7 && w === 'kade' && !/\d/.test(id))) n.push(w + '_' + id); } const first = ARR[k].join('_'); A.voxLoad([first, ...n.filter((x) => x !== first)]); if (ARR[k + 1]) A.voxPre([ARR[k + 1].join('_')]); }
   say(w, id, p = 1, wait = 0) {
     const t = TXT[w]?.[id]; if (!t) return; const c = this.cur; if (p < 3) { if (this.q.length || (c && c.p >= p)) return; if (c) this.stop(); } else { if (c && c.p < 3) this.stop(); this.q = this.q.filter((x) => x.p === 3); }
     this.q.push({ w, id, p, t, wait });
@@ -29,7 +29,7 @@ export class Voice {
   hush() { this.q = []; if (this.cur) this.stop(); else this.g.subtitle(''); }
   tick(dt) {
     if (this.cur && (this.cur.d -= dt) <= 0) { this.cur = null; this.g.subtitle(''); } this.sT -= dt;
-    if (!this.cur && this.q.length && (this.q[0].wait -= dt) <= 0) { const l = this.cur = this.q.shift(), b = this.g.boss, d = A.vox(l.w + '_' + l.id, l.w === BOSS[this.g.k] && b && l.id[0] !== 'r' ? b.pan() * 0.6 : 0); l.d = d ? d + 0.3 : 1.4 + l.t.length * 0.05; this.g.subtitle(l.t); }
+    if (!this.cur && this.q.length && (this.q[0].wait -= dt) <= 0 && !(A.voxWait(this.q[0].w + '_' + this.q[0].id) && (this.q[0].hold = (this.q[0].hold || 0) + dt) < 5)) { const l = this.cur = this.q.shift(), b = this.g.boss, d = A.vox(l.w + '_' + l.id, l.w === BOSS[this.g.k] && b && l.id[0] !== 'r' ? b.pan() * 0.6 : 0); l.d = d ? d + 0.3 : 1.4 + l.t.length * 0.05; this.g.subtitle(l.t); }
     const b = this.g.boss; if (!b?.alive || this.g.state !== 'play') return; const w = b.type; if (!this.half && b.hp < b.max * (w === 'captain' ? 0.55 : 0.5)) { this.half = 1; this.say(w, 'half', 3); }
     if (!this.cur && !this.q.length && (this.taunt -= dt) < 0) { this.taunt = w === 'voss' ? R(5, 7.5) : R(6.5, 10); if (!this.bag.length) this.bag = Object.keys(TXT[w]).filter((k) => /^t\d/.test(k)).sort(() => Math.random() - 0.5); this.say(w, this.bag.pop(), 1); }
   }

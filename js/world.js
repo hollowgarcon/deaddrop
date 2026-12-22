@@ -64,18 +64,14 @@ export function makeCity(scene) {
 }
 // plain curtain wall for the parts of the tower between playable floors
 export function makeTower(scene) {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...G, uHole: { value: new THREE.Vector2(0, 0) }, uLit: { value: 0 } }, vertexShader: `varying vec3 wp,n;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;uniform float uCut,uWall,uLit;varying vec3 wp,n;void main(){if(wp.y<uCut)discard;vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
+  const m = new THREE.ShaderMaterial({ uniforms: { ...G, uHole: { value: new THREE.Vector2(0, 0) } }, vertexShader: `varying vec3 wp,n;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader: `${NOISE}${SKY}uniform vec2 uHole;uniform float uCut,uWall;varying vec3 wp,n;void main(){if(wp.y<uCut)discard;vec3 N=normalize(n);if(N.z>.5&&wp.y>uHole.x&&wp.y<uHole.y&&abs(wp.x)<${(W / 2 + 0.01).toFixed(3)})discard;
     float xx=abs(N.x)>.5?wp.z:wp.x;vec2 u=vec2(xx/2.2+.5,wp.y/4.2);vec2 f=fract(u),i=floor(u);float fw=clamp(length(fwidth(u))*1.2,0.,.5);
     float mu=smoothstep(.035+fw,.03,min(f.x,1.-f.x)),sp=smoothstep(.13+fw,.12,f.y);float fr=max(mu,sp);
     vec3 V=normalize(wp-cameraPosition);vec3 NN=normalize(N+vec3(h21(i)-.5,h21(i+3.)-.5,0.)*.025);vec3 r=reflect(V,NN);float F=.10+.75*pow(max(1.-abs(dot(V,N)),0.),4.);
     float bk=floor(r.x*16.+wp.y*.02),hs=h21(vec2(bk,3.));float sk=smoothstep(.0,.012,r.y+.04-.30*hs*hs*step(.25,h21(vec2(bk,7.))));vec3 g=mix(vec3(.03,.028,.03),skyCol(normalize(vec3(r.x,abs(r.y),r.z)),false),sk)*F*1.6+vec3(.004,.006,.009);
     float on=step(.80-.12*uNight,h21(i*1.3+4.));vec3 wc=mix(vec3(1.,.72,.42),vec3(.8,.9,1.),step(.6,h21(i+9.)));float bl=smoothstep(1.,.55,f.y+.35*h21(i+2.));float bd=smoothstep(.25,.5,abs(fract(wp.y*9.)-.5)*2.)*step(h21(i+5.)*1.1,f.y)*.75;float dt=.55+.45*vn(wp.xy*vec2(1.7,1.1)+i*3.);g+=on*wc*(.05+.12*h21(i+1.))*bl*(1.-bd)*dt*(.6+.5*uNight);
-    vec3 c=vec3(.055,.057,.062)*(skyCol(vec3(0.,.7,.5),false)*2.+vec3(1.8,.9,.45)*max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight))+.02);if(uLit>0.&&N.z>.5&&wp.y<uLit-h21(i+17.)*4.&&wp.y>8.4){float bn=floor(clamp((wp.y-5.)/30.,0.,7.));float hh=h21(i*1.7+2.);vec3 k=bn<.5?vec3(1.,.80,.55):bn<1.5?vec3(1.,.55,.26):bn<2.5?vec3(.45,.85,.62):bn<3.5?vec3(1.,.70,.32):bn<4.5?vec3(.86,.88,.80):bn<5.5?vec3(.35,.85,.90):bn<6.5?vec3(1.,.32,.62):vec3(.85,.93,1.);
-     vec2 q=vec2((f.x-.5)*2.2-(hh-.5)*.7-.10*sin(uTime*(.5+hh)+hh*40.),f.y*4.2-.42);float ht=1.70+.18*(h21(i+31.)-.5);float px=clamp(fw*1.8,.012,.5);float ax=abs(q.x);
-     float hd=smoothstep(.115+px,.10,length((q-vec2(0.,ht-.13))*vec2(1.12,.88)));float ty=(q.y-.80)/(ht-1.10);float tw=mix(.165,.245,clamp(ty,0.,1.))-.09*smoothstep(.86,1.08,ty);float to=smoothstep(tw+px,tw-.005,ax)*step(0.,ty)*step(ty,1.06);float nk=step(ax,.055)*step(ht-.34,q.y)*step(q.y,ht-.18);float ar=smoothstep(.045+px,.035,abs(ax-mix(.285,.235,clamp(ty,0.,1.))))*step(.70,q.y)*step(ty,.93);float lg=smoothstep(.075+px,.065,abs(ax-.088-.02*step(.5,hh)))*step(q.y,.84)*step(0.,q.y);
-     float hat=step(.72,h21(i+53.))*max(step(ax,.20)*step(abs(q.y-ht+.055),.018),step(ax,.105)*step(ht-.06,q.y)*step(q.y,ht+.07));float fg=max(max(max(hd,to),max(nk,ar)),max(lg,hat))*(1.-smoothstep(.18,.45,fw));
-     vec3 rm=k*(.62+.5*smoothstep(1.,.2,f.y))*(.75+.4*hh);g=mix(rm,rm*.02,max(fg,.22*smoothstep(.18,.45,fw)))+g*.25;}c=mix(g,c,fr);if(uWall>.5){vec2 q=vec2(xx,wp.y);float gr=fbm(q*.9);vec3 w;float lt=.35+.9*(1.-smoothstep(0.,.8,uNight));
+    vec3 c=vec3(.055,.057,.062)*(skyCol(vec3(0.,.7,.5),false)*2.+vec3(1.8,.9,.45)*max(dot(N,uSun),0.)*(1.-smoothstep(0.,.45,uNight))+.02);c=mix(g,c,fr);if(uWall>.5){vec2 q=vec2(xx,wp.y);float gr=fbm(q*.9);vec3 w;float lt=.35+.9*(1.-smoothstep(0.,.8,uNight));
      if(uWall<1.5){vec2 bq=q/vec2(.46,.16);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=fract(bq);float m=step(.06,bf.x)*step(.13,bf.y);w=mix(vec3(.20,.185,.17),mix(vec3(.30,.13,.09),vec3(.22,.10,.075),h21(floor(bq))),m)*(.7+.6*gr)*lt*1.3;}
      else if(uWall<2.5){vec2 bq=q/vec2(1.5,.7);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=fract(bq);float m=step(.025,bf.x)*step(.05,bf.y);w=vec3(.62,.56,.47)*(.72+.3*gr+.12*h21(floor(bq)))*mix(.35,1.,m)*lt*1.5;}
      else if(uWall<3.5){float pr=q.y/.36;float pf=fract(pr);w=vec3(.24,.16,.10)*(.45+.6*fbm(vec2(q.x*.5+floor(pr)*7.,q.y*6.)))*smoothstep(0.,.14,pf)*lt*2.1;w*=1.-.6*smoothstep(.045,.02,length(vec2(fract(q.x/2.2+floor(pr)*.37)*2.2-.2,(pf-.5)*.36)));}
@@ -89,7 +85,7 @@ export function makeTower(scene) {
   bx(TW + 0.5, 1.1, 0.5, 0, ROOF + 0.5, -0.05); bx(0.5, 1.1, TW, -TW / 2, ROOF + 0.5, -TW / 2); bx(0.5, 1.1, TW, TW / 2, ROOF + 0.5, -TW / 2); bx(9, 5, 7, 5, ROOF + 2.5, -13); bx(5, 3, 4, -8, ROOF + 1.5, -10);
   const dk = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.4, metalness: 0.8 }); for (const x of [-0.6, 0.6]) { bx(0.12, 1.8, 0.12, x, ROOF + 1.6, -1.0, dk); const a = bx(0.12, 0.12, 2.4, x, ROOF + 2.4, 0, dk); } bx(1.4, 0.12, 0.12, 0, ROOF + 2.4, 1.15, dk); bx(0.35, 24, 0.35, 5, ROOF + 15, -13, dk);
   const rl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.2) })); rl.position.set(5, ROOF + 27.2, -13); g.add(rl);
-  scene.add(g); return { mesh: t, hole: m.uniforms.uHole, lit: m.uniforms.uLit, beacon: rl, crane: V(0, ROOF + 2.35, 1.15) };
+  scene.add(g); return { mesh: t, hole: m.uniforms.uHole, beacon: rl, crane: V(0, ROOF + 2.35, 1.15) };
 }
 // ---------- mirrored view used by the glass ----------
 export class Mirror {

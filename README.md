@@ -78,6 +78,6 @@ A few details worth a look:
 
 ## Credits
 
-Designed and directed by **Dimas Aryo**. Built with Claude. Voices, music and most sound effects made with [ElevenLabs](https://elevenlabs.io).
+Designed and directed by **Dimas Aryo**. Voices, music and most sound effects made with [ElevenLabs](https://elevenlabs.io).
 
 Third-party work is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
