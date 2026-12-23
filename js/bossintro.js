@@ -1,6 +1,7 @@
 // The boss walks in, everything stops, one bang, his name.
 import * as THREE from 'three';
 import * as A from './audio.js';
+import { ST } from './world.js';
 const $ = (i) => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const CARD = { brandt: ['Brandt', 0xff8a3c], pitboss: ['Silvio', 0xff3c9a], host: ['The Host', 0x3fd0c8], general: ['General Kray', 0xffffff], illusionist: ['The Illusionist', 0xffe0a8], captain: ['The Captain', 0x4fb0c0], shogun: ['The Iron Shogun', 0xff3a22], voss: ['Voss', 0xffffff] };
 const FONTS = ['brandt', 'silvio', 'host', 'general', 'illusionist', 'captain', 'shogun', 'voss'];
@@ -31,5 +32,12 @@ export class BossIntro {
   }
   bang() { const c = $('bcard'), n = CARD[this.e.type][0]; this.hit = 1; A.play('bang_' + this.e.type, 0, 1); c.className = this.e.type; c.dataset.t = c.firstElementChild.dataset.t = c.firstElementChild.textContent = n; c.hidden = false; void c.offsetWidth; c.classList.add('in'); }
   stop() { if (!this.on) return; const g = this.g, k = this.keep; this.on = false; $('bcard').hidden = true; g.cam.fov = k.fov; g.cam.updateProjectionMatrix(); g.fill.position.copy(k.fp); g.fill.intensity = k.fi; g.boomL.color.setHex(k.bc); g.boomL.intensity = 0; g.U.uW.value = 0; g.U.uExp.value = k.ex; A.duck(1, 0.5); }
-  end() { const g = this.g, e = this.e; this.stop(); g.hero.inv = Math.max(g.hero.inv, 1.3); $('hud').hidden = false; g.bossBar(); g.vo.enter(e); A.setHeat(2); A.play('roar', 0, 0.4); g.dir.go(); }
+  // while the card hides the screen you are put level with him, so the fight starts face to face
+  place() { const g = this.g, h = g.hero, e = this.e; if (e.p.z > 0) return; h.p.y = g.level.y0 + e.s * ST + 1.75; h.p.x = Math.min(e.p.x + 5.5, Math.max(e.p.x - 5.5, h.p.x)); h.place(Math.min(14, Math.max(-14, h.p.x)), h.p.y);
+    if (e.type === 'illusionist') return; const N = g.nav, ey = e.p.y + 1.35; let best = null, bs = -1e9; // he has walked up to the glass meanwhile
+    for (const dx of [2.4, -2.4, 3.4, -3.4, 1.4, 4.6, -4.6]) for (const z of [-2.4, -3.1, -3.9]) { const x = h.p.x + dx; if (Math.abs(x) > 13.6 || !N.free(e.s, x, z) || !g.level.hit(x, ey)) continue; const c = V(x, ey, z), v = e.sees(c) && !this.wall(V(h.p.x + 1, h.p.y + 1.75, 5), c), q = (v ? 10 : 0) - Math.abs(Math.abs(dx) - 2.6) - Math.abs(z + 3.1) * 0.4 + (dx > 0 ? 0.3 : 0); if (q > bs) { bs = q; best = c; } }
+    if (best) { e.p.x = best.x; e.p.z = best.z; e.yaw = Math.atan2(h.p.x - best.x, -best.z); e.path0 = 0; if (e.type !== 'shogun') e.repath(true); e.cool = Math.max(e.cool, 0.9); }
+  }
+  wall(a, b) { const rc = new THREE.Raycaster(), d = b.clone().sub(a), n = d.length(); rc.set(a, d.normalize()); rc.far = n; return rc.intersectObject(this.g.level.group, true).length > 0; }
+  end() { const g = this.g, e = this.e; this.place(); this.stop(); g.snap = 1; g.hero.settle?.(); g.hero.inv = Math.max(g.hero.inv, 1.3); $('hud').hidden = false; g.bossBar(); g.vo.enter(e); A.setHeat(2); A.play('roar', 0, 0.4); g.dir.reset(); }
 }
