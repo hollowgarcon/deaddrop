@@ -6,6 +6,7 @@
 | [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) | `data/*.js` (characters), `tex/` (their textures) | MIT, notice below |
 | Environment lighting from [@pmndrs/assets](https://github.com/pmndrs/assets) | `data/env_*.js` | CC0, resized from [Poly Haven](https://polyhaven.com/hdris) |
 | Aktura and Synonym, by Indian Type Foundry | Loaded from [Fontshare](https://www.fontshare.com) | ITF Free Font License. The font files can't be redistributed, so they aren't in this repo |
+| Boss name typefaces: Big Shoulders Stencil, Monoton, Shrikhand, Stardos Stencil, Vast Shadow, Pirata One, Yuji Boku, Bodoni Moda | `bossfonts/` | SIL Open Font License 1.1, notices in `bossfonts/OFL.txt` |
 | Voices, music and sound effects | `vox/`, `music/`, `sfx/` | Generated with ElevenLabs |
 
 The wall, floor and fabric textures were generated for this game.
